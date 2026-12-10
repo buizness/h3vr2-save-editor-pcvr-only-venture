@@ -1,0 +1,1521 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>H3VR2 Save Editor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Barlow:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  /* Facility terminal: dark concrete panels, hazard tape, mustard yellow, ketchup red. */
+  :root{
+    --bg:#121110; --bg2:#191714; --panel:#1f1c18; --panel2:#27231d; --line:#3a342a; --line2:#4d4537;
+    --text:#ece6d8; --muted:#a39a87; --mus:#f2b705; --mus2:#ffd23f; --ketchup:#d9442b; --ok:#7fd18b; --warn:#f2b705; --err:#ff6a50;
+    --mono:"JetBrains Mono",Consolas,monospace; --head:"Chakra Petch","Segoe UI",sans-serif;
+    --hazard:repeating-linear-gradient(-45deg,var(--mus) 0 12px,#151310 12px 24px);
+    color-scheme:dark;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font:14.5px/1.45 Barlow,"Segoe UI",system-ui,sans-serif;color:var(--text);height:100vh;display:flex;flex-direction:column;
+    background:radial-gradient(1200px 500px at 70% -10%,rgba(242,183,5,.07),transparent 60%),
+      repeating-linear-gradient(0deg,rgba(255,255,255,.012) 0 1px,transparent 1px 3px),var(--bg)}
+  ::selection{background:var(--mus);color:#151310}
+  ::-webkit-scrollbar{width:11px;height:11px} ::-webkit-scrollbar-track{background:var(--bg2)}
+  ::-webkit-scrollbar-thumb{background:var(--line2);border:2px solid var(--bg2);border-radius:6px} ::-webkit-scrollbar-thumb:hover{background:var(--mus)}
+
+  header{display:flex;gap:5px;align-items:center;padding:10px 14px 14px;background:linear-gradient(#24201a,#1a1713);border-bottom:1px solid #000;flex-wrap:wrap;position:relative}
+  header::after{content:"";position:absolute;left:0;right:0;bottom:0;height:5px;background:var(--hazard)}
+  header h1{display:flex;align-items:center;gap:10px;margin:0 4px 0 0;font:700 19px/1 var(--head);letter-spacing:.06em;text-transform:uppercase}
+  header h1 small{display:block;font:500 10.5px/1 var(--mono);letter-spacing:.18em;color:var(--mus);margin-top:4px}
+  header h1 svg{flex:none;filter:drop-shadow(0 2px 0 #000)}
+  header .sep{width:1px;height:26px;background:var(--line);margin:0 3px}
+  header button{padding:9px 9px;letter-spacing:.03em;font-size:12.5px}
+
+  button{font:600 13px/1 var(--head);letter-spacing:.06em;text-transform:uppercase;padding:9px 13px;border:1px solid var(--line2);border-bottom-width:3px;
+    background:linear-gradient(#2e2922,#24201a);color:var(--text);border-radius:3px;cursor:pointer;transition:transform .06s,border-color .15s,background .15s}
+  button:hover:not(:disabled){border-color:var(--mus);color:var(--mus2)}
+  button:active:not(:disabled){transform:translateY(2px);border-bottom-width:1px;margin-bottom:2px}
+  button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--mus);outline-offset:2px}
+  button.primary{background:linear-gradient(var(--mus2),var(--mus));color:#151310;border-color:#8a6a00}
+  button.primary:hover:not(:disabled){color:#151310;filter:brightness(1.08)}
+  button:disabled{opacity:.38;cursor:default}
+  input,select{font:500 14px Barlow,sans-serif;padding:6px 9px;border:1px solid var(--line2);border-radius:3px;background:#0f0e0c;color:var(--text)}
+  input[type=number]{font-family:var(--mono);font-size:14px}
+  input::placeholder{color:#7d7566}
+  input:disabled,select:disabled{opacity:.5}
+  input.changed,select.changed{border-color:var(--mus);background:#1d1806;box-shadow:0 0 0 1px var(--mus) inset}
+  input[type=checkbox]{accent-color:var(--mus);width:16px;height:16px;padding:0}
+  select option{background:#1b1915}
+  label.chk{display:inline-flex;gap:6px;align-items:center}
+
+  main{flex:1;display:flex;min-height:0}
+  aside{width:280px;background:linear-gradient(90deg,#191713,#1c1915);border-right:1px solid #000;box-shadow:inset -1px 0 0 var(--line);display:flex;flex-direction:column;padding:14px;gap:14px;overflow:auto}
+  aside h3{margin:0 0 6px;font:700 11px/1 var(--mono);text-transform:uppercase;letter-spacing:.2em;color:var(--mus);display:flex;align-items:center;gap:8px}
+  aside h3::after{content:"";flex:1;height:1px;background:var(--line)}
+  #drop{padding:18px 12px;border:2px dashed var(--line2);border-radius:4px;text-align:center;color:var(--muted);background:rgba(0,0,0,.2);transition:.15s}
+  #drop b{color:var(--text)}
+  #drop.over{border-color:var(--mus);background:rgba(242,183,5,.08);color:var(--mus)}
+  .prof{padding:7px 10px;border-radius:3px;cursor:pointer;border-left:3px solid transparent;font:600 13px var(--mono)}
+  .prof:hover{background:var(--panel2)}
+  .prof.sel{background:rgba(242,183,5,.1);border-left-color:var(--mus);color:var(--mus2)}
+  .info{font-size:13px;color:var(--muted);word-break:break-word}
+  #saveInfo b{font:700 15px var(--head);letter-spacing:.05em;color:var(--text)}
+
+  section{flex:1;display:flex;flex-direction:column;min-width:0}
+  #tabs{display:flex;gap:3px;padding:10px 14px 0;background:#161411;border-bottom:2px solid var(--mus);flex-wrap:wrap}
+  #tabs button{border-radius:3px 3px 0 0;border-bottom:none;background:#211d18;color:var(--muted);padding:9px 14px 8px;margin:0}
+  #tabs button:active:not(:disabled){transform:none;margin:0}
+  #tabs button:hover:not(:disabled){color:var(--text)}
+  #tabs button.on{background:var(--mus);color:#151310;border-color:var(--mus)}
+  #view{flex:1;overflow:auto;padding:20px 22px}
+  .empty{color:var(--muted);padding:56px 24px;text-align:center;max-width:640px;margin:0 auto}
+  .empty p:first-child{font:700 20px var(--head);letter-spacing:.05em;text-transform:uppercase;color:var(--text)}
+
+  .form{display:grid;grid-template-columns:max-content minmax(200px,440px);gap:10px 14px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:16px 18px;max-width:640px}
+  .form>label{font:600 13px var(--head);text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+  .form input[type=number]{width:100%;font-size:17px;padding:8px 10px;color:var(--mus2)}
+  .form b{font:700 26px var(--mono);color:var(--mus)}
+  .note{color:var(--muted);font-size:13px;margin:10px 0}
+  .warn{color:var(--warn);font-size:13px;margin:10px 0;white-space:pre-line;padding:8px 12px;border-left:3px solid var(--mus);background:rgba(242,183,5,.06)}
+  .warn:empty{display:none}
+  .bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+  .bar input[type=search]{flex:1;min-width:220px}
+  fieldset{border:1px solid var(--line);border-radius:4px;background:var(--panel);margin:0 0 16px;padding:12px 16px 16px;position:relative}
+  fieldset .form{background:none;border:0;padding:4px 0 0;max-width:none}
+  legend{font:700 13px var(--head);letter-spacing:.12em;text-transform:uppercase;padding:3px 10px;background:var(--mus);color:#151310;border-radius:2px}
+  table{width:100%;border-collapse:collapse}
+  th{text-align:left;font:700 11px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--mus);padding:6px 8px;border-bottom:1px solid var(--line2)}
+  td{border-bottom:1px solid #2c2821;padding:6px 8px;vertical-align:middle}
+  tr:hover td{background:rgba(255,255,255,.02)}
+  td.k{font:12px var(--mono);color:#cfc6b2;word-break:break-all}
+  .id{font:11.5px var(--mono);color:#7d7566}
+  details{margin-left:16px}
+  details>summary{cursor:pointer;padding:4px 0;user-select:none;font-weight:600}
+  details>summary::marker{color:var(--mus)}
+  details>summary .cnt{font:12px var(--mono);color:var(--mus);margin-left:8px}
+  details>summary button{padding:3px 7px;font-size:10.5px;margin-left:6px;border-bottom-width:1px}
+  .item{display:flex;gap:8px;align-items:center;padding:2px 0 2px 20px;cursor:pointer}
+  .item:hover{color:var(--mus2)}
+  .tree{background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:10px 12px}
+  .slot{display:grid;grid-template-columns:100px minmax(200px,380px) 190px;gap:10px;align-items:center;margin-bottom:10px;background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--mus);padding:10px 12px;border-radius:3px;max-width:720px}
+  .slot>label{font:700 13px var(--head);letter-spacing:.1em;text-transform:uppercase}
+  .inv .row{padding:6px 10px;border-bottom:1px solid #2c2821}
+  .inv .row.pg{background:var(--panel2);font:700 13px var(--head);letter-spacing:.08em;text-transform:uppercase;border-left:3px solid var(--mus)}
+  .inv .child{color:#cfc6b2}
+  #status{padding:7px 14px;background:#0c0b09;border-top:1px solid var(--line);font:12.5px var(--mono);color:var(--muted);white-space:pre-line}
+  #status::before{content:"> ";color:var(--mus)}
+  #status.ok{color:var(--ok)} #status.err{color:var(--err)} #status.warn{color:var(--warn)}
+  dialog{border:1px solid var(--line2);border-top:5px solid transparent;border-image:none;border-radius:4px;padding:18px;width:min(580px,92vw);background:var(--panel);color:var(--text);box-shadow:0 30px 80px rgba(0,0,0,.6)}
+  dialog{background:linear-gradient(var(--panel),var(--panel)) padding-box,var(--hazard) border-box}
+  dialog b:first-child{font:700 17px var(--head);letter-spacing:.06em;text-transform:uppercase}
+  dialog::backdrop{background:rgba(0,0,0,.6)}
+  dialog select{width:100%;margin:10px 0}
+  .pill{display:inline-block;padding:1px 7px;border-radius:2px;background:#2f2a22;font:11px var(--mono);margin-left:6px;color:#cfc6b2}
+  button{white-space:nowrap}
+  dialog .lst button{text-transform:none;letter-spacing:0;font:500 12.5px var(--mono);white-space:normal;word-break:break-all;line-height:1.35}
+  .slot+.warn{max-width:622px}
+
+  /* ---------- hot dogs & guns ---------- */
+  .fxlayer{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:0}
+  .fxlayer svg{position:absolute;bottom:-60px;width:64px;height:28px;opacity:.07;animation:drift linear infinite}
+  @keyframes drift{from{transform:translateY(0) rotate(var(--r0))}to{transform:translateY(calc(-100vh - 120px)) rotate(var(--r1))}}
+  header,main,#status{position:relative;z-index:1}
+  header h1 svg.logo{animation:wobble 6s ease-in-out infinite;transform-origin:50% 60%}
+  @keyframes wobble{0%,86%,100%{transform:none}89%{transform:scale(1.15,.85) rotate(-6deg)}92%{transform:scale(.9,1.12) rotate(5deg)}95%{transform:scale(1.05,.95) rotate(-2deg)}}
+  .range{position:relative;width:86px;height:34px;margin-right:2px;flex:none}
+  .range .gun{position:absolute;left:0;top:4px;width:44px;height:28px;transform-origin:30% 70%;animation:recoil 3.2s infinite}
+  .range .flash{position:absolute;left:40px;top:4px;width:16px;height:16px;opacity:0;animation:flash 3.2s infinite}
+  .range .shot{position:absolute;left:44px;top:5px;width:26px;height:12px;opacity:0;animation:shot 3.2s infinite}
+  @keyframes recoil{0%,70%,100%{transform:none}72%{transform:translateX(-5px) rotate(-14deg)}80%{transform:translateX(-1px) rotate(-3deg)}}
+  @keyframes flash{0%,70%,77%,100%{opacity:0;transform:scale(.4)}72%{opacity:1;transform:scale(1.2)}}
+  @keyframes shot{0%,70%{opacity:0;transform:translateX(0) rotate(0)}72%{opacity:1}94%{opacity:1;transform:translateX(30px) rotate(540deg)}100%{opacity:0;transform:translateX(34px) rotate(560deg)}}
+  .scene{position:relative;height:150px;max-width:620px;margin:0 auto 10px;overflow:hidden}
+  .scene .gun{position:absolute;left:24px;top:46px;width:130px;height:82px;transform-origin:30% 70%;animation:recoil 2.4s infinite}
+  .scene .flash{position:absolute;left:146px;top:44px;width:40px;height:40px;opacity:0;animation:flash 2.4s infinite}
+  .scene .dog{position:absolute;left:150px;top:52px;width:70px;height:30px;opacity:0;animation:fly 2.4s infinite}
+  .scene .dog.d2{animation-delay:-.8s} .scene .dog.d3{animation-delay:-1.6s}
+  @keyframes fly{0%,70%{opacity:0;transform:translate(0,0) rotate(0)}72%{opacity:1}100%{opacity:1;transform:translate(470px,-14px) rotate(720deg)}}
+  .scene .floor{position:absolute;left:0;right:0;bottom:8px;height:8px;background:var(--hazard);opacity:.6;border-radius:2px}
+  .burst{position:fixed;width:54px;height:24px;pointer-events:none;z-index:50}
+  @media (prefers-reduced-motion:reduce){.fxlayer,.range .flash,.range .shot,.scene .dog,.scene .flash{display:none}*{animation:none!important}}
+
+
+
+  .sound{display:flex;flex-direction:column;gap:6px;font-size:13.5px}
+  .sound .vol{display:flex;align-items:center;gap:8px;color:var(--muted)}
+  .sound input[type=range]{flex:1;accent-color:var(--mus);padding:0;border:0;background:none}
+  /* ---------- storage grid ---------- */
+  .pages{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:12px}
+  .pages button{display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:7px 12px}
+  .pages button span{font:500 10.5px var(--mono);letter-spacing:0;text-transform:none;color:var(--muted)}
+  .pages button.on{background:var(--mus);color:#151310;border-color:#8a6a00} .pages button.on span{color:#3a2e00}
+  .invwrap{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px;align-items:start}
+  .gridwrap{min-width:0;overflow:auto}
+  .sgrid{position:relative;background-color:#0d0c0a;border:3px solid #3a342a;border-radius:4px;box-shadow:0 0 0 1px #000,inset 0 0 40px rgba(0,0,0,.7);
+    background-image:linear-gradient(rgba(242,183,5,.13) 1px,transparent 1px),linear-gradient(90deg,rgba(242,183,5,.13) 1px,transparent 1px);background-position:-1px -1px;box-sizing:content-box}
+  .sgrid::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 0,rgba(90,200,255,.06),transparent 70%)}
+  .sgrid.placing{cursor:crosshair}
+  .sgrid.placing .tile{pointer-events:none}
+  .tile{position:absolute;padding:0;margin:0;border:1px solid rgba(255,255,255,.12);border-radius:3px;background:linear-gradient(160deg,rgba(255,255,255,.07),rgba(255,255,255,.015));
+    box-shadow:inset 0 0 0 1px rgba(0,0,0,.6);overflow:hidden;text-transform:none;letter-spacing:0;transition:border-color .12s,box-shadow .12s}
+  .tile:hover:not(:disabled){border-color:var(--acc,var(--mus));box-shadow:0 0 12px -2px var(--acc,var(--mus));color:inherit}
+  .tile:active:not(:disabled){transform:none;margin:0}
+  .tile.sel{border:2px solid var(--mus);box-shadow:0 0 16px -2px var(--mus)}
+  .tile .wpic{position:absolute;inset:0;height:auto;background:none;border:0}
+  .tile .wpic img{max-width:88%;max-height:82%} .tile .wpic svg{width:80%;height:70%} .tile .wpic .src{display:none}
+  .tname{position:absolute;left:0;right:0;bottom:0;padding:1px 4px;font:600 10.5px Barlow,sans-serif;color:#ece6d8;background:linear-gradient(transparent,rgba(0,0,0,.85));white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}
+  .tkids{position:absolute;top:2px;right:2px;min-width:16px;height:16px;border-radius:8px;background:var(--mus);color:#151310;font:700 10px/16px var(--mono);text-align:center}
+  .ghost{position:absolute;border:2px dashed;border-radius:3px;pointer-events:none;z-index:3}
+  .ghost.ok{border-color:var(--ok);background:rgba(127,209,139,.2)} .ghost.bad{border-color:var(--err);background:rgba(255,106,80,.2)}
+  .invside .panel{background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:12px 14px}
+  .ptitle{font:700 11px var(--mono);letter-spacing:.18em;text-transform:uppercase;color:var(--mus);margin-bottom:8px}
+  .wpic.big{height:150px;border-radius:3px;margin-bottom:8px}
+  .pay{display:flex;flex-direction:column;gap:4px}
+  .costs{display:grid;grid-template-columns:max-content 100px minmax(0,1fr);gap:6px 8px;align-items:center;margin-top:8px}
+  .costs label{font:600 12.5px var(--head);text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+  .costs .have{font:11px var(--mono);color:var(--muted)}
+  .inside{font-size:13px;color:#cfc6b2;max-height:180px;overflow:auto}
+  #view{container-type:inline-size}
+  @container (max-width:999.98px){.invwrap{grid-template-columns:minmax(0,1fr)}}
+  /* ---------- wiki ---------- */
+  .wiki{display:grid;grid-template-columns:230px minmax(0,1fr);gap:16px;align-items:start}
+  .wcats{position:sticky;top:0;background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:8px;max-height:calc(100vh - 220px);overflow:auto}
+  .wcat{display:flex;justify-content:space-between;gap:8px;width:100%;text-align:left;text-transform:none;letter-spacing:0;font:600 13.5px Barlow,sans-serif;border:0;border-left:3px solid transparent;background:none;padding:6px 8px;border-radius:0;margin:0}
+  .wcat:active:not(:disabled){transform:none;margin:0}
+  .wcat.sub{font-weight:500;padding-left:22px;color:var(--muted)}
+  .wcat span{font:11.5px var(--mono);color:var(--muted)}
+  .wcat.on{border-left-color:var(--mus);background:rgba(242,183,5,.1);color:var(--mus2)}
+  .wgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:10px}
+  .wcard{background:var(--panel);border:1px solid var(--line);border-radius:4px;overflow:hidden;cursor:pointer;display:flex;flex-direction:column;text-align:left;padding:0;text-transform:none;letter-spacing:0;font:inherit;border-bottom-width:1px;transition:transform .12s,border-color .12s}
+  .wcard:hover:not(:disabled){transform:translateY(-2px);border-color:var(--mus)}
+  .wcard:active:not(:disabled){transform:none;margin:0}
+  .wpic{height:104px;display:grid;place-items:center;background:radial-gradient(circle at 50% 60%,#2d2820,#171511);border-bottom:2px solid var(--acc,var(--mus));position:relative}
+  .wpic img{max-width:92%;max-height:92px;object-fit:contain;filter:drop-shadow(0 4px 6px rgba(0,0,0,.5))}
+  .wpic svg{width:76px;height:52px;opacity:.85}
+  .wpic .src{position:absolute;right:5px;bottom:3px;font:9.5px var(--mono);color:#7d7566}
+  .wbody{padding:8px 10px 10px;display:flex;flex-direction:column;gap:3px}
+  .wname{font:600 14px Barlow,sans-serif;line-height:1.2;color:var(--text)}
+  .wcatl{font:11px var(--mono);color:var(--acc,var(--mus));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .wbadges{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}
+  .wbadges .pill{margin:0}
+  .pill.on{background:rgba(127,209,139,.15);color:var(--ok)}
+  .wdet{display:grid;grid-template-columns:minmax(0,280px) minmax(0,1fr);gap:18px;align-items:start}
+  .wdet .wpic{height:220px;border-radius:4px;border:1px solid var(--line);border-bottom:3px solid var(--acc,var(--mus))}
+  .wdet .wpic img{max-height:200px} .wdet .wpic svg{width:150px;height:100px}
+  .wdet h2{margin:0 0 4px;font:700 24px var(--head);letter-spacing:.03em}
+  .kv{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px 14px;margin:12px 0}
+  .kv dt{font:700 11px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--mus);padding-top:2px}
+  .kv dd{margin:0;word-break:break-word}
+  a.wlink{color:var(--mus2)}
+  @media (max-width:980px){.wiki{grid-template-columns:minmax(0,1fr)}.wcats{position:static;max-height:200px}.wdet{grid-template-columns:minmax(0,1fr)}}
+  @media (max-width:980px){aside{width:210px;padding:10px}#view{padding:14px}#view th[style]{width:auto!important}#view td input[type=number]{width:100px}.slot{grid-template-columns:80px minmax(0,1fr)}.slot input[type=search]{grid-column:2}}
+  @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="hd" viewBox="0 0 64 28">
+      <path d="M4 15c0 7 8 11 28 11s28-4 28-11z" fill="#d89a4e"/><path d="M4 15c0 4 8 7 28 7s28-3 28-7z" fill="#b97a35"/>
+      <rect x="1" y="8" width="62" height="11" rx="5.5" fill="#c8452e"/><rect x="5" y="9" width="52" height="3.5" rx="1.75" fill="#ea7558" opacity=".8"/>
+      <path d="M7 13.5c3.5-3 5.5 3 9 0s5.5 3 9 0 5.5 3 9 0 5.5 3 9 0 5.5 3 9 0" stroke="#f2b705" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+      <path d="M6 12c0-5 9-8 26-8s26 3 26 8" stroke="#e5ae62" stroke-width="4" fill="none" stroke-linecap="round" opacity=".95"/>
+    </symbol>
+    <symbol id="gun" viewBox="0 0 80 50">
+      <path d="M22 27h22l3 4-6 1-3 3h-6z" fill="#2b2a28"/>
+      <path d="M24 27l-9 21c-.7 1.6.4 2 2 2h9c1.5 0 2.3-.6 2.8-2l5-15z" fill="#4a3a2a"/><path d="M19 40l2-5M22 44l2-5M17 46l2-5" stroke="#2f2418" stroke-width="1.5"/>
+      <path d="M33 31c0 6 6 7 8 3" stroke="#3a3936" stroke-width="2.4" fill="none"/>
+      <rect x="10" y="14" width="66" height="13" rx="2" fill="#5d5f63"/><rect x="10" y="14" width="66" height="4" rx="2" fill="#8a8d92"/>
+      <path d="M16 21h3M21 21h3M26 21h3" stroke="#3b3c3f" stroke-width="1.6"/><rect x="72" y="12" width="3" height="3" fill="#3b3c3f"/><rect x="13" y="12" width="5" height="3" fill="#3b3c3f"/>
+      <rect x="74" y="18" width="4" height="6" fill="#26272a"/>
+    </symbol>
+
+    <symbol id="i-rifle" viewBox="0 0 120 50"><rect x="30" y="16" width="70" height="9" rx="2" fill="#5d5f63"/><rect x="98" y="18" width="20" height="4" fill="#3b3c3f"/><path d="M30 16h-6L4 22v12l24-4 6-5z" fill="#6b4a2f"/><path d="M52 25h10l-2 18h-7z" fill="#3a3936"/><path d="M42 25l-5 14h7l4-14z" fill="#4a3a2a"/><rect x="62" y="25" width="22" height="5" fill="#4a4b4f"/><rect x="46" y="11" width="16" height="5" rx="1" fill="#2b2a28"/></symbol>
+    <symbol id="i-shotgun" viewBox="0 0 120 50"><rect x="30" y="17" width="84" height="6" rx="2" fill="#5d5f63"/><rect x="58" y="23" width="40" height="6" rx="3" fill="#6b4a2f"/><path d="M32 16h-8L4 22v12l24-4 8-5z" fill="#7a5233"/><path d="M40 25l-4 12h6l4-12z" fill="#3a3936"/></symbol>
+    <symbol id="i-round" viewBox="0 0 60 50"><rect x="12" y="20" width="30" height="12" rx="1" fill="#c9a043"/><path d="M42 20h6c6 0 9 4 9 6s-3 6-9 6h-6z" fill="#b87333"/><rect x="9" y="19" width="4" height="14" rx="1" fill="#a8822f"/></symbol>
+    <symbol id="i-shell" viewBox="0 0 60 50"><rect x="16" y="16" width="34" height="18" rx="3" fill="#c8452e"/><rect x="8" y="15" width="12" height="20" rx="2" fill="#c9a043"/><path d="M22 20h24" stroke="#ea7558" stroke-width="3"/></symbol>
+    <symbol id="i-mag" viewBox="0 0 60 60"><path d="M20 6h18l4 30c2 10-2 18-10 20l-12-2c4-6 4-12 2-18z" fill="#4a4b4f"/><rect x="20" y="4" width="18" height="5" rx="1" fill="#c9a043"/><path d="M26 16l12-1M27 24l13-1M27 32l14-1" stroke="#36373a" stroke-width="2"/></symbol>
+    <symbol id="i-sight" viewBox="0 0 100 50"><rect x="18" y="14" width="64" height="16" rx="8" fill="#3b3c3f"/><rect x="8" y="11" width="16" height="22" rx="5" fill="#4a4b4f"/><rect x="76" y="11" width="16" height="22" rx="5" fill="#4a4b4f"/><circle cx="88" cy="22" r="6" fill="#5fa8d3" opacity=".7"/><rect x="34" y="30" width="8" height="8" fill="#2b2a28"/><rect x="58" y="30" width="8" height="8" fill="#2b2a28"/><rect x="44" y="9" width="10" height="5" rx="1" fill="#2b2a28"/></symbol>
+    <symbol id="i-muzzle" viewBox="0 0 100 50"><rect x="10" y="17" width="78" height="16" rx="4" fill="#3b3c3f"/><path d="M22 17v16M34 17v16M46 17v16M58 17v16M70 17v16" stroke="#2b2a28" stroke-width="2"/><rect x="86" y="20" width="8" height="10" fill="#2b2a28"/></symbol>
+    <symbol id="i-attach" viewBox="0 0 100 50"><rect x="10" y="20" width="80" height="10" rx="2" fill="#4a4b4f"/><path d="M16 20v-5h8v5M32 20v-5h8v5M48 20v-5h8v5M64 20v-5h8v5M80 20v-5h6v5" fill="#3b3c3f"/><path d="M40 30l-4 14h10l4-14z" fill="#3a3936"/></symbol>
+    <symbol id="i-grenade" viewBox="0 0 60 60"><ellipse cx="30" cy="36" rx="16" ry="19" fill="#5b6b3a"/><path d="M18 30h24M17 40h26M30 18v36" stroke="#4a5830" stroke-width="2"/><rect x="24" y="12" width="12" height="8" rx="2" fill="#8a8d92"/><path d="M36 14c8 0 10 6 8 14" stroke="#8a8d92" stroke-width="3" fill="none"/><circle cx="21" cy="12" r="4" stroke="#c9a043" stroke-width="2" fill="none"/></symbol>
+    <symbol id="i-knife" viewBox="0 0 100 40"><path d="M40 14h48c4 0 8 3 10 6-14 6-40 8-58 6z" fill="#b8bcc2"/><rect x="34" y="11" width="6" height="18" rx="1" fill="#3b3c3f"/><rect x="6" y="15" width="30" height="10" rx="4" fill="#4a3a2a"/></symbol>
+    <symbol id="i-helmet" viewBox="0 0 80 60"><path d="M10 40c0-18 13-30 30-30s30 12 30 30z" fill="#5b6b3a"/><rect x="6" y="38" width="68" height="7" rx="3" fill="#4a5830"/><rect x="30" y="16" width="20" height="6" rx="2" fill="#3b3c3f"/></symbol>
+    <symbol id="i-vest" viewBox="0 0 80 70"><path d="M22 6l8 6h20l8-6 12 8v50H10V14z" fill="#4a5830"/><rect x="18" y="32" width="12" height="16" rx="2" fill="#3b4826"/><rect x="34" y="32" width="12" height="16" rx="2" fill="#3b4826"/><rect x="50" y="32" width="12" height="16" rx="2" fill="#3b4826"/></symbol>
+    <symbol id="i-glove" viewBox="0 0 70 70"><path d="M18 60V34c0-3 2-5 5-5V12c0-3 5-3 5 0v16-20c0-3 5-3 5 0v20-18c0-3 5-3 5 0v18-14c0-3 5-3 5 0v26l6-8c2-3 7-1 5 3l-9 17c-2 5-6 8-11 8z" fill="#7a5233"/><rect x="16" y="58" width="30" height="8" rx="2" fill="#2b2a28"/></symbol>
+    <symbol id="i-outfit" viewBox="0 0 80 70"><path d="M26 6h28l20 12-8 14-8-4v38H22V28l-8 4-8-14z" fill="#5d6a7a"/><path d="M32 6l8 10 8-10" stroke="#46515e" stroke-width="3" fill="none"/></symbol>
+    <symbol id="i-belt" viewBox="0 0 100 40"><rect x="4" y="14" width="92" height="12" rx="3" fill="#4a3a2a"/><rect x="40" y="10" width="20" height="20" rx="3" stroke="#c9a043" stroke-width="4" fill="none"/><rect x="12" y="12" width="12" height="16" rx="2" fill="#3b4826"/><rect x="72" y="12" width="12" height="16" rx="2" fill="#3b4826"/></symbol>
+    <symbol id="i-face" viewBox="0 0 80 60"><path d="M8 18c10-8 54-8 64 0v14c-10 14-54 14-64 0z" fill="#2b2a28"/><ellipse cx="26" cy="26" rx="11" ry="8" fill="#5fa8d3" opacity=".7"/><ellipse cx="54" cy="26" rx="11" ry="8" fill="#5fa8d3" opacity=".7"/></symbol>
+    <symbol id="i-capsule" viewBox="0 0 70 60"><rect x="10" y="18" width="50" height="24" rx="12" fill="#e9e4d6"/><path d="M35 18h13c6.6 0 12 5.4 12 12s-5.4 12-12 12H35z" fill="#f2b705"/><path d="M16 24h14" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".7"/></symbol>
+    <symbol id="i-card" viewBox="0 0 70 60"><rect x="8" y="12" width="54" height="36" rx="4" fill="#d9442b"/><rect x="14" y="20" width="14" height="10" rx="1" fill="#c9a043"/><path d="M14 38h40M34 22h20M34 28h14" stroke="#ffd2c8" stroke-width="3"/></symbol>
+    <symbol id="i-crate" viewBox="0 0 70 60"><rect x="8" y="12" width="54" height="40" rx="3" fill="#6b4a2f"/><path d="M8 12l54 40M62 12L8 52" stroke="#4a3a2a" stroke-width="4"/><rect x="8" y="12" width="54" height="40" rx="3" stroke="#3a2a1a" stroke-width="3" fill="none"/></symbol>
+    <symbol id="i-target" viewBox="0 0 60 60"><circle cx="30" cy="30" r="24" fill="#e9e4d6"/><circle cx="30" cy="30" r="17" fill="#d9442b"/><circle cx="30" cy="30" r="10" fill="#e9e4d6"/><circle cx="30" cy="30" r="4" fill="#d9442b"/></symbol>
+    <symbol id="i-tool" viewBox="0 0 70 60"><path d="M14 46l26-26a10 10 0 0 1 12-14l-6 7 4 6 7-2a10 10 0 0 1-14 12L17 55z" fill="#8a8d92"/></symbol>
+    <symbol id="i-squottle" viewBox="0 0 50 60"><rect x="18" y="4" width="14" height="8" rx="2" fill="#3b3c3f"/><path d="M14 16c0-3 4-5 11-5s11 2 11 5v36c0 3-4 5-11 5s-11-2-11-5z" fill="#5fa8d3" opacity=".8"/><rect x="14" y="28" width="22" height="12" fill="#e9e4d6"/></symbol>
+    <symbol id="i-box" viewBox="0 0 70 60"><path d="M10 20l25-10 25 10v26L35 56 10 46z" fill="#8c7a5a"/><path d="M10 20l25 10 25-10M35 30v26" stroke="#6b5a3f" stroke-width="2" fill="none"/></symbol>
+    <symbol id="boom" viewBox="0 0 40 40"><path d="M20 2l4 11 11-5-6 10 9 5-11 2 4 11-9-7-7 10-1-12-11 1 8-8-7-9 11 3z" fill="#ffd23f"/><circle cx="20" cy="20" r="6" fill="#fff4c2"/></symbol>
+  </defs>
+</svg>
+<div class="fxlayer" id="fxlayer" aria-hidden="true"></div>
+<header>
+  <h1><svg class="logo" width="44" height="30" viewBox="0 0 44 30" aria-hidden="true"><rect x="3" y="9" width="38" height="13" rx="6.5" fill="#d9442b"/><rect x="3" y="9" width="38" height="5" rx="2.5" fill="#ef6a4c" opacity=".7"/><path d="M8 15.5c4-3 6 3 10 0s6 3 10 0 6 3 10 0" stroke="#f2b705" stroke-width="2.6" fill="none" stroke-linecap="round"/><path d="M1 15.5h2M41 15.5h2" stroke="#8c2a19" stroke-width="3" stroke-linecap="round"/></svg><span>H3VR2 Save Editor<small>FOOTLONG.BASE // PROFILE TOOL · V2</small></span></h1>
+  <div class="range" aria-hidden="true"><svg class="gun"><use href="#gun"/></svg><svg class="flash"><use href="#boom"/></svg><svg class="shot"><use href="#hd"/></svg></div>
+  <button id="bOpen">Open folder…</button>
+  <button id="bReload" disabled>Reload</button>
+  <span class="sep"></span>
+  <button id="bSave" class="primary" disabled>Save to computer</button>
+  <button id="bRevert" disabled>Undo all edits</button>
+  <span class="sep"></span>
+  <button id="bBackupDir">Backup folder…</button>
+  <button id="bRestore" disabled>Restore backup…</button>
+</header>
+<main>
+  <aside>
+    <div id="drop">Drop your <b>Profile0</b> or <b>SaveData</b> folder here<br><span class="info">or use Open folder…</span></div>
+    <div id="profWrap" hidden><h3>Profiles</h3><div id="profiles"></div></div>
+    <div><h3>Open save</h3><div id="saveInfo" class="info">Nothing open.</div></div>
+    <div><h3>Backups</h3><div id="backupInfo" class="info">Not chosen yet. You'll be asked the first time you save.</div></div>
+    <div class="info">Close H3VR2 before saving. Every save first copies the whole profile into your backup folder.</div>
+  </aside>
+  <section>
+    <div id="tabs"></div>
+    <div id="view"></div>
+  </section>
+</main>
+<div id="status">Ready. Open your save folder to start (Edge or Chrome).</div>
+
+<dialog id="picker">
+  <b id="pkTitle">Pick an item</b>
+  <input type="search" id="pkSearch" placeholder="Filter by name or id" style="width:100%;margin-top:8px">
+  <select id="pkList" size="14"></select>
+  <div style="display:flex;gap:8px;justify-content:flex-end"><button id="pkCancel">Cancel</button><button id="pkOk" class="primary">Choose</button></div>
+</dialog>
+
+<script>
+"use strict";
+const CATALOG = /*CATALOG*/null;
+window.H3EXE = /*H3EXE*/null;
+</script>
+<script>
+"use strict";
+/* ===================== JSON that keeps numbers exactly as saved ===================== */
+// The game writes decimals like 0.0 and 7.764527E-07. Plain JS would rewrite them (0, 7.764527e-7), so every
+// decimal (and any integer too big for JS) is kept as its original text and written back unchanged.
+class Num{ constructor(s){ this.s=String(s); } valueOf(){ return Number(this.s); } }
+const HAS_RAW = typeof JSON.rawJSON === "function";
+function jparse(text){
+  return JSON.parse(text, function(k, v, ctx){
+    if(typeof v === "number" && ctx && typeof ctx.source === "string"){
+      const s = ctx.source;
+      if(/[.eE]/.test(s) || !Number.isSafeInteger(v)) return new Num(s);  // decimals kept exactly as the game wrote them
+    }
+    return v;
+  });
+}
+function jstr(obj){ return JSON.stringify(obj, (k,v)=> v instanceof Num ? JSON.rawJSON(v.s) : v); }
+const clone = o => jparse(jstr(o));
+const fl = v => Number.isInteger(v) ? new Num(v.toFixed(1)) : v;   // a float, as Python writes it
+const isInt = v => typeof v === "number" && Number.isInteger(v);
+const isObj = v => v !== null && typeof v === "object" && !Array.isArray(v) && !(v instanceof Num);
+const lastSeg = id => String(id).replace(/\/+$/,"").split("/").pop();
+const fmt = n => Number(n).toLocaleString("en-US");
+
+async function gunzip(bytes){ const s=new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip")); return new Uint8Array(await new Response(s).arrayBuffer()); }
+async function gzip(bytes){ const s=new Blob([bytes]).stream().pipeThrough(new CompressionStream("gzip")); return new Uint8Array(await new Response(s).arrayBuffer()); }
+const sameBytes = (a,b) => a.length===b.length && a.every((x,i)=>x===b[i]);
+const TD = new TextDecoder("utf-8"), TE = new TextEncoder();
+
+/* ===================== catalog ===================== */
+const EXCLUDED = new Set(["extref://footlong.base/Item/Gloves_SausageLeather_Preorder"]);
+const WEAR_SLOTS = ["Head","Face","Chest","Belt","Backpack","Ears","Gloves","Outfit"];
+const Cat = {
+  version: CATALOG.gameVersion,
+  items: CATALOG.items.filter(i=>!EXCLUDED.has(i.id)).map(i=>({
+    id:i.id, name:i.name||lastSeg(i.id), kind:i.kind||"other", folders:i.folders||[], hidden:!!i.hidden,
+    footprint:i.footprint||null, spawnable:!!i.spawnable, storable:!!i.storable, bounds:i.boundsCenter||null,
+    wearSlot: WEAR_SLOTS.includes(i.wearSlot) ? i.wearSlot : null })),
+  flags: CATALOG.flags || [],
+  labels: CATALOG.folderLabels || {},
+  scannables: (CATALOG.scannables||[]).map(s=>({id:s.id,label:s.label||lastSeg(s.id)})),
+};
+Cat.byId = new Map(Cat.items.map(i=>[i.id,i]));
+Cat.nameFor = id => Cat.byId.get(id)?.name ?? `${lastSeg(id)} (unknown)`;
+Cat.folderLabel = p => Cat.labels[p] || lastSeg(p);
+const byName = (a,b)=>a.name.localeCompare(b.name);
+
+/* ===================== profile ===================== */
+const WRITABLE = new Set(["Economy","Experience","VendOS","Flags","Inventory","Cosmetics","ScanData","Stores","PlayerHubState"]);
+const SUFFIX = ".json.gz";
+const INT_MAX = 2147483647;
+
+class Profile{
+  constructor(name, base){ this.name=name; this.base=base; this.files=new Map(); }
+  static async load(name, base){
+    const p = new Profile(name, base);
+    for await (const [fname, h] of base.entries()){
+      if(h.kind!=="file" || !fname.endsWith(SUFFIX)) continue;
+      const raw = new Uint8Array(await (await h.getFile()).arrayBuffer());
+      const f = {handle:h, raw, env:null, orig:null, err:null, dirty:false};
+      try{ f.env = jparse(TD.decode(await gunzip(raw))); if(isObj(f.env) && "Data" in f.env) f.orig = jstr(f.env.Data); }
+      catch(e){ f.err = e.message; }
+      p.files.set(fname.slice(0,-SUFFIX.length), f);
+    }
+    if(!p.files.size) throw new Error(`No save data: ${name} has no ${SUFFIX} files.`);
+    p.files = new Map([...p.files].sort((a,b)=>a[0].localeCompare(b[0])));
+    return p;
+  }
+  names(){ return [...this.files.keys()]; }
+  has(n){ return this.files.has(n); }
+  data(n){
+    const f=this.files.get(n); if(!f) throw new Error(`${n} is not in this save`);
+    if(f.err || !isObj(f.env) || !("Data" in f.env)) throw new Error(`${n} cannot be read`);
+    return clone(f.env.Data);
+  }
+  setData(n, d){
+    if(!WRITABLE.has(n)) throw new Error(`${n} is not editable`);
+    const f=this.files.get(n); this.data(n);
+    const s = jstr(d);
+    f.env.Data = jparse(s);
+    f.dirty = s !== f.orig;
+    onEdited();
+  }
+  dirty(){ return [...this.files].filter(([,f])=>f.dirty).map(([n])=>n); }
+  async encode(n){ return gzip(TE.encode(jstr(this.files.get(n).env))); }
+}
+
+/* ===================== model: fields / levels ===================== */
+const XP_LIMIT = 2**29, MAX_LEVEL = 250;
+function checkInt(v, what){ if(!isInt(v)) throw new Error(`${what} must be a whole number`); if(v<0||v>INT_MAX) throw new Error(`${what} must be between 0 and ${fmt(INT_MAX)}`); return v; }
+function levelForXp(xp){
+  if(xp<1) return 1;
+  const F=Math.fround; let v=F(xp*4); v=F(v/125); v=F(v+1); v=F(Math.sqrt(v)); v=F(v+1); v=F(v*0.5);
+  return Math.floor(v);
+}
+const xpForLevel = L => 125*L*(L-1);
+const ECON = [["Money","money"],["Meat","meat"],["Metal","metal"],["Mustard","mustard"]];
+const CAPACITY = [500,1000,1500,2000,3000,4000,5000,7500,10000,20000,30000];
+const capFlag = r => `extref://footlong.base/FacilityFlag/BaseUpgrade/${r}Capacity`;
+
+/* ===================== model: run-state guard ===================== */
+function runState(p){
+  const names = p.names();
+  if(!names.includes("FacilityRunInProgress")) return names.includes("FacilityRunHistory") ? "none" : "never_run";
+  let d; try{ d = p.data("FacilityRunInProgress"); }catch(e){ return "unknown"; }
+  if(!isObj(d) || !("run" in d)) return "unknown";
+  return d.run === null ? "none" : "run";
+}
+const RUN_TEXT = {none:"No run in progress", run:"A facility run is in progress", never_run:"Has never done a facility run", unknown:"Run state can't be read"};
+
+/* ===================== model: inventory ===================== */
+const CELL = 0.1, IDENTITY = () => [fl(0),fl(0),fl(0),fl(1)];
+const pair = v => Array.isArray(v) && v.length===2 && v.every(isInt) ? [v[0],v[1]] : null;
+const list = v => Array.isArray(v) ? v : [];
+const rnd32 = () => (crypto.getRandomValues(new Int32Array(1))[0]);
+function invPages(p){ if(!p.has("Inventory")) return []; const d=p.data("Inventory"); return list(isObj(d)?d.InventoryPages:null); }
+function invEntry(objects, page, rmin, rsize, placed=true){
+  objects = list(objects).filter(isObj); if(!objects.length) return null;
+  const id = typeof objects[0].ItemDef==="string" ? objects[0].ItemDef : "";
+  return {id, name:Cat.nameFor(id), page, rmin, rsize, placed, children:invChildren(objects,page)};
+}
+function fromWrapper(w, page){
+  const c = isObj(w.contents) ? w.contents : {};
+  const a=pair(w.rectMin), b=pair(w.rectSize);
+  return a&&b ? invEntry(c.Objects,page,a,b) : invEntry(c.Objects,page,[0,0],[0,0],false);
+}
+function invChildren(objects, page){
+  const out=[];
+  for(const o of objects) for(const comp of list(o.Components)){
+    const st = isObj(comp) ? comp.State : null; if(!isObj(st)) continue;
+    for(const w of list(st.items)) if(isObj(w)){ const e=fromWrapper(w,page); if(e) out.push(e); }
+    if(isObj(st.contents)){ const e=invEntry(st.contents.Objects,page,[0,0],[0,0]); if(e) out.push(e); }
+  }
+  return out;
+}
+const canAdd = it => it.storable && !!it.footprint && !EXCLUDED.has(it.id);
+const isExperimental = it => it.kind !== "capsule";
+function occupied(pg){
+  const items = isObj(pg)?pg.items:null, taken=new Set();
+  if(!Array.isArray(items)) throw Object.assign(new Error("page unreadable"),{unreadable:true});
+  for(const it of items){
+    const a=isObj(it)?pair(it.rectMin):null, b=isObj(it)?pair(it.rectSize):null;
+    if(!a||!b) throw Object.assign(new Error("item place unreadable"),{unreadable:true});
+    for(let x=a[0];x<a[0]+Math.max(b[0],1);x++) for(let y=a[1];y<a[1]+Math.max(b[1],1);y++) taken.add(x+","+y);
+  }
+  return taken;
+}
+function fits(pg, x, y, w, h, taken){
+  const g=isObj(pg)?pair(pg.gridSize):null; if(!g) return false;
+  if(x<0||y<0||x+w>g[0]||y+h>g[1]) return false;
+  for(let i=0;i<w;i++) for(let j=0;j<h;j++) if(taken.has((x+i)+","+(y+j))) return false;
+  return true;
+}
+function firstFit(pg, w, h){
+  const grid = isObj(pg)?pair(pg.gridSize):null;
+  if(!grid) throw Object.assign(new Error("page unreadable"),{unreadable:true});
+  const taken=occupied(pg);
+  for(let y=0;y<=grid[1]-h;y++) for(let x=0;x<=grid[0]-w;x++) if(fits(pg,x,y,w,h,taken)) return [x,y];
+  return null;
+}
+function twinRotation(pages, it){ // same item already in storage, at its catalog size: reuse its rotation
+  for(const pg of pages) for(const w of list(isObj(pg)?pg.items:null)){
+    const o=isObj(w)&&isObj(w.contents)?list(w.contents.Objects)[0]:null, sz=isObj(w)?pair(w.rectSize):null;
+    if(isObj(o)&&o.ItemDef===it.id&&Array.isArray(w.rotation)&&w.rotation.length===4&&sz&&sz[0]===it.footprint[0]&&sz[1]===it.footprint[1]) return clone(w.rotation);
+  }
+  return null;
+}
+function addItem(p, it, page, spot=null){
+  if(!canAdd(it)) throw new Error(`${it.name} can't be put in storage`);
+  const data=p.data("Inventory"), pages=isObj(data)?data.InventoryPages:null;
+  if(!Array.isArray(pages)) throw new Error("The storage data in this save cannot be read, so nothing can be added to it.");
+  const [w,h]=it.footprint.map(Number), unreadable=[];
+  for(const n of (page==null ? pages.map((_,i)=>i) : [page])){
+    const pg=pages[n]; let at;
+    try{ at = spot ? (fits(pg,spot[0],spot[1],w,h,occupied(pg)) ? spot : null) : firstFit(pg,w,h); }
+    catch(e){ if(e.unreadable){ unreadable.push(n); continue; } throw e; }
+    if(!at){ if(spot) throw new Error(`${it.name} (${w}×${h}) doesn't fit there.`); continue; }
+    const g=pg.gridSize, bc=it.bounds||[0,0,0], rot=twinRotation(pages,it)||IDENTITY();
+    const cx = CELL*(at[0] + w/2 - g[0]/2), cy = CELL*(at[1] + h/2 - g[1]/2);
+    pg.items.push({
+      contents:{ Objects:[{ ItemDef:it.id, Transform:{Position:[fl(0),fl(0),fl(0)],Rotation:IDENTITY()}, InstanceSeed:rnd32(), Components:[] }],
+                 Affixments:[], GridSize:[w,h], Version:0 },
+      rectMin:[at[0],at[1]], rectSize:[w,h],
+      position:[fl(cx-bc[0]), fl(cy-bc[1]), fl(0.0-bc[2])], rotation:rot,
+    });
+    return {data, page:n, spot:at};
+  }
+  if(unreadable.length) throw new Error(`No room for ${it.name} (${w}x${h}) on the pages that can be read. Page ${unreadable.map(n=>n+1).join(", ")} holds an item whose place can't be read, so nothing is added there.`);
+  throw new Error(`No room for ${it.name} (${w}×${h})${page!=null?` on page ${page+1}`:""}. Try another page.`);
+}
+// cost = {Money, Meat, Metal, Mustard}; checks everything first, then writes storage and resources together
+function buyItem(p, it, page, spot, cost){
+  let econ=null;
+  const need=Object.entries(cost||{}).filter(([,v])=>v>0);
+  if(need.length){
+    if(!p.has("Economy")) throw new Error("This save has no Economy file to pay from.");
+    econ=p.data("Economy");
+    const short=need.filter(([k,v])=>!isInt(econ[k])||econ[k]<v).map(([k,v])=>`${k} (need ${fmt(v)}, have ${fmt(isInt(econ[k])?econ[k]:0)})`);
+    if(short.length) throw new Error("Not enough resources: "+short.join(", ")+".");
+  }
+  const r=addItem(p,it,page,spot);
+  p.setData("Inventory", r.data);
+  if(econ){ for(const [k,v] of need) econ[k]-=v; p.setData("Economy",econ); }
+  return r;
+}
+/* ===================== model: cosmetics & worn gear ===================== */
+const COSMETIC_SLOTS=["Gloves","Outfit"], GEAR_SLOTS=["Head","Face","Chest","Belt","Backpack","Ears"];
+const findSlot = (entries, slot) => entries.findIndex(e=>isObj(e) && e.Slot===slot);
+function itemDef(entry){
+  const st=isObj(entry)?entry.State:null, ob=isObj(st)?st.Objects:null;
+  if(Array.isArray(ob) && ob.length && isObj(ob[0])){ const v=ob[0].ItemDef; return typeof v==="string"&&v ? v : null; }
+  return null;
+}
+function newState(it){
+  return { Objects:[{ ItemDef:it.id, Transform:{Position:[fl(0),fl(0),fl(0)],Rotation:IDENTITY()}, InstanceSeed:rnd32(), Components:[] }],
+           Affixments:[], GridSize: it.footprint ? it.footprint.map(Number) : [1,1], Version:0 };
+}
+function replaceItem(entry, it){
+  const nw=newState(it), old=entry.State;
+  if(!isObj(old)){ entry.State=nw; return; }
+  for(const k of ["Objects","Affixments","GridSize"]) old[k]=nw[k];
+}
+const newEntry = (slot,it) => ({Slot:slot, GloveHand: slot==="Gloves"?"Right":"Left", State:newState(it)});
+function checkWear(slot, it){ if(EXCLUDED.has(it.id)) throw new Error(`${it.name} cannot be offered`); if(it.wearSlot!==slot) throw new Error(`${it.name} is not worn in the ${slot} slot`); }
+
+function getCosmetic(p, slot){
+  if(!p.has("Cosmetics")) return null;
+  const d=p.data("Cosmetics"), e=list(isObj(d)?d.EquippedCosmetics:null), n=findSlot(e,slot);
+  return n<0 ? null : itemDef(e[n]);
+}
+function setCosmetic(p, slot, it){
+  checkWear(slot,it);
+  if(!p.has("Cosmetics")) throw new Error("This save has no cosmetics file");
+  const d=p.data("Cosmetics"); if(!isObj(d)) throw new Error("The cosmetics data in this save cannot be read");
+  if(d.EquippedCosmetics==null) d.EquippedCosmetics=[];
+  const e=d.EquippedCosmetics; if(!Array.isArray(e)) throw new Error("The cosmetics data in this save cannot be read");
+  const n=findSlot(e,slot);
+  if(n<0) e.push(newEntry(slot,it));
+  else if(itemDef(e[n])!==null) e[n].State.Objects[0].ItemDef=it.id;
+  else replaceItem(e[n],it);
+  p.setData("Cosmetics", d);
+}
+function playerState(p){
+  if(!p.has("PlayerHubState")) return null;
+  const d=p.data("PlayerHubState"), st=isObj(d)?d.PlayerState:null;
+  return isObj(st) && Array.isArray(st.Wearables) ? [d,st] : null;
+}
+function getGear(p, slot){ const f=playerState(p); if(!f) return null; const e=f[1].Wearables, n=findSlot(e,slot); return n<0?null:itemDef(e[n]); }
+function emptyContainer(v){
+  if(v==null || (Array.isArray(v)&&!v.length) || (isObj(v)&&!Object.keys(v).length)) return true;
+  return isObj(v) && Array.isArray(v.Objects) && v.Objects.length===0 && (v.Affixments==null || (Array.isArray(v.Affixments)&&!v.Affixments.length))
+    && !Object.entries(v).some(([k,x])=>k!=="Objects" && holdsItem(x));
+}
+function holdsItem(v){
+  if(typeof v==="string") return v.startsWith("extref://");
+  if(isObj(v)){
+    if("ItemDef" in v) return true;
+    for(const k of ["items","contents"]) if(k in v && !emptyContainer(v[k])) return true;
+    return Object.values(v).some(holdsItem);
+  }
+  if(Array.isArray(v)) return v.some(holdsItem);
+  return false;
+}
+function entryHasContents(entry){
+  const st=isObj(entry)?entry.State:null, ob=isObj(st)?st.Objects:null;
+  if(!Array.isArray(ob) || ob.length>1 || !(st.Affixments==null || (Array.isArray(st.Affixments)&&!st.Affixments.length))) return true;
+  return ob.some(o=>!isObj(o) || holdsItem(o.Components));
+}
+function gearHasContents(p, slot){ const f=playerState(p); if(!f) return false; const e=f[1].Wearables, n=findSlot(e,slot); return n>=0 && entryHasContents(e[n]); }
+function setGear(p, slot, it){
+  if(it) checkWear(slot,it);
+  const f=playerState(p); if(!f) throw new Error("This save has no worn gear to edit yet (no hub player state)");
+  const [d,st]=f, e=st.Wearables, n=findSlot(e,slot), cur=n<0?null:itemDef(e[n]);
+  if(it && cur===it.id) return;
+  if(!it && n<0) return;
+  if(n>=0 && entryHasContents(e[n])) throw new Error(`The ${slot} item still holds items. Empty its pockets in the game first.`);
+  if(!it) e.splice(n,1); else if(n<0) e.push(newEntry(slot,it)); else replaceItem(e[n],it);
+  p.setData("PlayerHubState", d);
+}
+
+/* ===================== model: stores & scans ===================== */
+function listBoxes(p){
+  if(!p.has("Stores")) return [];
+  const d=p.data("Stores"), ss=isObj(d)&&isObj(d.storeStates)?d.storeStates:{}, out=[];
+  for(const [store,state] of Object.entries(ss)) list(isObj(state)?state.boxes:null).forEach((b,i)=>{
+    if(!isObj(b)) return;
+    out.push({store, index:i, item:typeof b.item==="string"?b.item:"", section:typeof b.sectionID==="string"?b.sectionID:"", price:b.price, priceOk:isInt(b.price)&&b.price>=0&&b.price<=INT_MAX});
+  });
+  return out;
+}
+function storeBox(d, store, i){ const b=d.storeStates[store].boxes[i]; if(!isObj(b)) throw new Error(`box ${i} of ${store} cannot be read`); return b; }
+function setBoxPrice(p, store, i, price){ checkInt(price,"Price"); const d=p.data("Stores"); storeBox(d,store,i).price=price; p.setData("Stores",d); }
+function setBoxItem(p, store, i, it){ if(!it.storable||EXCLUDED.has(it.id)) throw new Error(`${it.name} cannot be sold in a store`); const d=p.data("Stores"); storeBox(d,store,i).item=it.id; p.setData("Stores",d); }
+const storeTitle = ref => { let n=lastSeg(ref); if(n.startsWith("Store_")) n=n.slice(6); return n.replace(/_/g," ")||ref; };
+
+function getScanned(p){ if(!p.has("ScanData")) return []; const d=p.data("ScanData"); return isObj(d)?list(d.ScannedScannables).filter(x=>typeof x==="string"):[]; }
+function setScanned(p, ids){
+  const d=p.data("ScanData"); if(!isObj(d)) throw new Error("The scan data in this save cannot be read");
+  const out=[...new Set(ids)];
+  list(d.ScannedScannables).forEach((x,n)=>{ if(typeof x!=="string") out.splice(Math.min(n,out.length),0,x); });
+  d.ScannedScannables=out; p.setData("ScanData",d);
+}
+
+/* ===================== app state ===================== */
+const $ = s => document.querySelector(s);
+const el = (tag, attrs={}, ...kids) => { const e=document.createElement(tag); for(const [k,v] of Object.entries(attrs)){ if(k==="class") e.className=v; else if(k.startsWith("on")) e[k]=v; else if(k in e && typeof v!=="string") e[k]=v; else e.setAttribute(k,v);} for(const k of kids.flat()) if(k!=null) e.append(k instanceof Node?k:String(k)); return e; };
+const S = { profiles:[], cur:null, tab:"Economy", backupDir:null };
+function status(msg, cls=""){ const s=$("#status"); s.textContent=msg; s.className=cls; }
+function fail(e){ status(e.message||String(e), "err"); }
+
+function onEdited(quiet){
+  const d = S.cur ? S.cur.dirty() : [];
+  $("#bSave").disabled = !d.length; $("#bRevert").disabled = !d.length;
+  document.title = (d.length?"* ":"") + "H3VR2 Save Editor";
+  if(d.length && !quiet) status("Unsaved changes in: "+d.join(", "), "warn");
+}
+window.addEventListener("beforeunload", e=>{ if(S.cur && S.cur.dirty().length){ e.preventDefault(); e.returnValue=""; } });
+
+/* ---------- finding Profile folders ---------- */
+async function sub(dir, name){ try{ return await dir.getDirectoryHandle(name); }catch(e){ return null; } }
+async function profilesIn(dir){
+  const out=[];
+  for await (const [n,h] of dir.entries()) if(h.kind==="directory" && /^Profile\d+$/.test(n)){ const b=await sub(h,"footlong.base"); if(b) out.push({name:n, dir:h, base:b}); }
+  return out.sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));
+}
+async function findProfiles(dir){
+  if(dir.name==="footlong.base") return [{name:"Profile", dir:null, base:dir}];
+  const b=await sub(dir,"footlong.base"); if(b) return [{name:dir.name, dir, base:b}];
+  let found=await profilesIn(dir);
+  if(!found.length){ const sd=await sub(dir,"SaveData"); if(sd) found=await profilesIn(sd); }
+  return found;
+}
+async function openDir(dir){
+  if(S.cur && S.cur.dirty().length && !confirm("Discard your unsaved edits?")) return;
+  if(dir.requestPermission && await dir.requestPermission({mode:"readwrite"})!=="granted"){ status("Write permission wasn't given, so edits can't be saved there.","err"); }
+  const found = await findProfiles(dir);
+  if(!found.length){ status(`${dir.name} isn't an H3VR2 save folder and holds none. Choose a Profile folder (like Profile0), its footlong.base folder, or the SaveData folder.`,"err"); return; }
+  S.profiles = found; renderProfiles(); await loadProfile(found[0]);
+}
+async function loadProfile(entry){
+  status("Loading "+entry.name+"…");
+  try{ S.cur = await Profile.load(entry.name, entry.base); S.curEntry=entry; }
+  catch(e){ S.cur=null; fail(e); renderAll(); return; }
+  renderAll(); onEdited();
+  const bad=[...S.cur.files].filter(([,f])=>f.err).map(([n])=>n);
+  status(`Opened ${entry.name}: ${S.cur.files.size} save files.` + (bad.length?` Can't read: ${bad.join(", ")}.`:""), bad.length?"warn":"ok");
+}
+function renderProfiles(){
+  $("#profWrap").hidden = S.profiles.length<2;
+  const box=$("#profiles"); box.innerHTML="";
+  for(const e of S.profiles) box.append(el("div",{class:"prof"+(S.curEntry===e?" sel":""), onclick:async()=>{
+    if(S.cur && S.cur.dirty().length && !confirm("Discard your unsaved edits?")) return;
+    await loadProfile(e); renderProfiles(); }}, e.name));
+}
+function renderInfo(){
+  const p=S.cur;
+  if(!p){ $("#saveInfo").textContent="Nothing open."; return; }
+  const st=runState(p);
+  $("#saveInfo").innerHTML="";
+  $("#saveInfo").append(el("div",{},el("b",{},p.name)), el("div",{},`${p.files.size} files · catalog ${Cat.version}`),
+    el("div",{style:`color:${st==="none"?"var(--ok)":"var(--warn)"}`}, RUN_TEXT[st] + (st==="none"?" — can be saved":" — can't be saved")));
+  $("#bReload").disabled=false; $("#bRestore").disabled=false;
+}
+
+/* ---------- tabs ---------- */
+const TABS = ["Economy","Progress","Spawner","Base & Levels","Storage","Worn gear","Cosmetics","Store stock","Scans","Wiki","All files"];
+function renderAll(){ renderInfo(); renderProfiles(); renderTabs(); renderView(); }
+function renderTabs(){
+  const t=$("#tabs"); t.innerHTML="";
+  for(const name of TABS) t.append(el("button",{class:S.tab===name?"on":"", disabled:!S.cur&&name!=="Wiki", onclick:()=>{S.tab=name; renderTabs(); renderView();}}, name));
+}
+function renderView(){
+  const v=$("#view"); v.innerHTML=""; v.append=(...k)=>Element.prototype.append.apply(v,k.filter(x=>x!=null));
+  if(!S.cur && S.tab==="Wiki"){ tabWiki(v,null); return; }
+  if(!S.cur){ v.append(scene()); v.append(el("div",{class:"empty"},
+    el("p",{},"Open your save folder to start. It's usually at:"),
+    el("p",{class:"id"},"C:\\Users\\<you>\\AppData\\Local\\Venture\\data\\users\\<id>\\com.rustltd.h3vr2\\external-data\\files\\SaveData"),
+    el("p",{},window.H3EXE ? "Click Open folder… and pick the SaveData folder or one Profile folder inside it." : "Pick the SaveData folder or one Profile folder inside it. If the browser won't let you pick a folder there, copy the Profile folder somewhere like Documents, edit that copy, then copy it back with the game closed."),
+    HAS_RAW?null:el("p",{class:"warn"},"This browser is too old to save files safely. Use a current Edge or Chrome."))); return; }
+  const fn = {"Economy":tabEconomy,"Progress":tabProgress,"Spawner":tabSpawner,"Base & Levels":tabFlags,"Storage":tabStorage,
+    "Worn gear":tabGear,"Cosmetics":tabCosmetics,"Store stock":tabStores,"Scans":tabScans,"Wiki":tabWiki,"All files":tabFiles}[S.tab];
+  try{ fn(v, S.cur); }catch(e){ v.append(el("div",{class:"empty"},"This part of the save can't be shown: "+e.message)); }
+}
+const missing = (v, what) => v.append(el("div",{class:"empty"},what));
+function numInput(value, lo, hi, onSet){
+  const i=el("input",{type:"number",min:String(lo),max:String(hi),step:"1",value:String(value)});
+  i.onchange=()=>{ const n=Number(i.value.replace(/,/g,"")); if(!Number.isInteger(n)||n<lo||n>hi){ status(`Enter a whole number from ${fmt(lo)} to ${fmt(hi)}.`,"err"); return; }
+    try{ onSet(n); i.classList.add("changed"); }catch(e){ fail(e); } };
+  return i;
+}
+
+/* Economy */
+function tabEconomy(v, p){
+  if(!p.has("Economy")) return missing(v,"This save has no Economy file.");
+  const d=p.data("Economy"), form=el("div",{class:"form"}), notes=el("div",{class:"note"}), warn=el("div",{class:"warn"});
+  const update=()=>{
+    const e=p.data("Economy"); warn.textContent="";
+    if(!p.has("Flags")) return;
+    const flags=isObj(p.data("Flags"))?p.data("Flags").Flags||{}:{}; const msgs=[];
+    for(const r of ["Meat","Metal","Mustard"]){ const lv=flags[capFlag(r)]??0, val=e[r];
+      if(isInt(lv)&&lv>=0&&lv<CAPACITY.length&&isInt(val)&&val>CAPACITY[lv]) msgs.push(`${r} ${fmt(val)} is above your base's ${r.toLowerCase()} capacity of ${fmt(CAPACITY[lv])} (upgrade level ${lv}).`); }
+    if(msgs.length) warn.textContent=msgs.join("\n")+"\nThe game may cut these back; that isn't confirmed, so the values are saved as entered.";
+  };
+  const unshown=[];
+  for(const [key] of ECON){
+    const val=d[key], ok=isInt(val)&&val>=0&&val<=INT_MAX;
+    if(!ok) unshown.push(`The saved ${key} (${JSON.stringify(val)}) is outside 0..${fmt(INT_MAX)}; it stays unchanged unless you set a new value.`);
+    form.append(el("label",{},key+":"), numInput(ok?val:0,0,INT_MAX,n=>{ checkInt(n,key); const e=p.data("Economy"); e[key]=n; p.setData("Economy",e); update(); }));
+  }
+  notes.textContent=unshown.join(" ");
+  v.append(form, notes, warn); update();
+}
+
+/* Progress */
+function tabProgress(v, p){
+  if(!p.has("Experience")) return missing(v,"This save has no Experience file.");
+  const xp=p.data("Experience").Experience, ok=isInt(xp)&&xp>=0&&xp<XP_LIMIT;
+  const lvl=el("b",{},ok?String(levelForXp(xp)):"—");
+  const form=el("div",{class:"form"});
+  const xpIn=numInput(ok?xp:0,0,XP_LIMIT-1,n=>{ const d=p.data("Experience"); d.Experience=n; p.setData("Experience",d); lvl.textContent=levelForXp(n); });
+  const lvIn=el("input",{type:"number",min:"1",max:String(MAX_LEVEL),value:String(ok?Math.max(1,Math.min(MAX_LEVEL,levelForXp(xp))):1),style:"width:100px"});
+  const setBtn=el("button",{onclick:()=>{ const L=Number(lvIn.value); if(!Number.isInteger(L)||L<1||L>MAX_LEVEL) return status(`Level must be 1 to ${MAX_LEVEL}.`,"err");
+    xpIn.value=String(xpForLevel(L)); xpIn.onchange(); }},"Set level");
+  form.append(el("label",{},"XP:"), xpIn, el("label",{},"Level:"), lvl, el("label",{},"Set level to:"), el("div",{class:"bar",style:"margin:0"},lvIn,setBtn));
+  v.append(form, ok?null:el("div",{class:"note"},`The saved XP (${JSON.stringify(xp)}) is outside 0..${XP_LIMIT-1}; it stays unchanged unless you set a new value.`),
+    el("div",{class:"note"},`Setting a level writes the least XP for it. Levels go up to ${MAX_LEVEL} here.`));
+}
+
+/* Spawner (VendOS unlocks) */
+function tabSpawner(v, p){
+  if(!p.has("VendOS")) return missing(v,"No unlock list yet. Upload any design at the VendO terminal once, then the editor can unlock items here.");
+  let unlocks=list(p.data("VendOS").UploadedItems).filter(x=>typeof x==="string");
+  let set=new Set(unlocks);
+  const write=(changes)=>{ // {id:bool}
+    const d=p.data("VendOS"); let cur=list(d.UploadedItems);
+    for(const [id,on] of Object.entries(changes)){ if(on && !cur.includes(id)) cur.push(id); if(!on) cur=cur.filter(x=>x!==id); }
+    d.UploadedItems=[...new Set(cur)]; p.setData("VendOS",d); set=new Set(d.UploadedItems.filter(x=>typeof x==="string"));
+    tree.querySelectorAll("input[data-id]").forEach(c=>c.checked=set.has(c.dataset.id)); counts();
+  };
+  const search=el("input",{type:"search",placeholder:"Search items by name or id"}), hid=el("input",{type:"checkbox"});
+  const tree=el("div",{class:"tree"}), info=el("span",{class:"note",style:"margin:0"});
+  const counts=()=>{ info.textContent=`${set.size} unlocked`; tree.querySelectorAll("details").forEach(dt=>{ const ids=[...dt.querySelectorAll("input[data-id]")].map(c=>c.dataset.id); const u=new Set(ids); dt.querySelector(":scope>summary .cnt").textContent=`${[...u].filter(i=>set.has(i)).length}/${u.size}`; }); };
+  const itemRow=(id,name)=>el("label",{class:"item"}, el("input",{type:"checkbox","data-id":id,checked:set.has(id),onchange:e=>write({[id]:e.target.checked})}), name, el("span",{class:"id"},lastSeg(id)));
+  const folderBtns=dt=>{ const ids=()=>[...new Set([...dt.querySelectorAll("input[data-id]")].map(c=>c.dataset.id))];
+    return [el("button",{onclick:e=>{e.preventDefault();write(Object.fromEntries(ids().map(i=>[i,true])));}},"All"),el("button",{onclick:e=>{e.preventDefault();write(Object.fromEntries(ids().map(i=>[i,false])));}},"None")]; };
+  function build(){
+    tree.innerHTML=""; const q=search.value.trim().toLowerCase();
+    const items=Cat.items.filter(i=>i.spawnable&&(hid.checked||!i.hidden));
+    if(q){ const m=items.filter(i=>i.name.toLowerCase().includes(q)||i.id.toLowerCase().includes(q)).sort(byName);
+      tree.append(m.length?el("div",{},m.map(i=>itemRow(i.id,i.name+(i.hidden?" (hidden)":"")))):el("div",{class:"note"},"No matches.")); counts(); return; }
+    const root={};
+    for(const i of items){ const paths=i.folders.length?i.folders:["(No folder)"];
+      for(const pth of new Set(paths.map(x=>x.split("/").filter(Boolean).join("/")||"(No folder)"))){ let node=root, acc=[];
+        for(const seg of pth.split("/")){ acc.push(seg); node=node[seg]??={__p:acc.join("/"),__i:[]}; } node.__i.push(i); } }
+    const draw=(node)=>Object.keys(node).filter(k=>!k.startsWith("__")).sort((a,b)=>Cat.folderLabel(node[a].__p).localeCompare(Cat.folderLabel(node[b].__p))).map(k=>{
+      const n=node[k], dt=el("details",{}); const sm=el("summary",{},Cat.folderLabel(n.__p),el("span",{class:"cnt"}));
+      sm.append(...folderBtns(dt)); dt.append(sm, ...draw(n), ...n.__i.sort(byName).map(i=>itemRow(i.id,i.name+(i.hidden?" (hidden)":"")))); return dt; });
+    tree.append(...draw(root));
+    const unknown=unlocks.filter(id=>!Cat.byId.has(id));
+    if(unknown.length){ const dt=el("details",{}); dt.append(el("summary",{},"Unknown items",el("span",{class:"cnt"})), ...unknown.map(id=>itemRow(id,lastSeg(id)+" (unknown)"))); tree.append(dt); }
+    counts();
+  }
+  search.oninput=build; hid.onchange=build;
+  v.append(el("div",{class:"bar"},search,el("label",{class:"chk"},hid,"Show hidden items"),
+    el("button",{onclick:()=>write(Object.fromEntries([...tree.querySelectorAll("input[data-id]")].map(c=>[c.dataset.id,true])))},"Unlock all shown"),
+    el("button",{onclick:()=>write(Object.fromEntries([...tree.querySelectorAll("input[data-id]")].map(c=>[c.dataset.id,false])))},"Lock all shown"), info), tree);
+  build();
+}
+
+/* Base & Levels (Flags) */
+const GROUP_TITLES={BaseUpgrade:"Base upgrades",LevelUnlock:"Facility level unlocks",Merchant:"Hub merchants",Loadout:"Facility loadouts",NPC:"Story NPCs"};
+const UNLOCK_VALUES={Merchant:[1,2],Loadout:[0,1],NPC:[1,2]};
+function tabFlags(v, p){
+  if(!p.has("Flags")) return missing(v,"This save has no Flags file.");
+  const saved=p.data("Flags").Flags||{}, groups={};
+  const write=(key,val)=>{ checkInt(val,key); const d=p.data("Flags"); d.Flags[key]=val; p.setData("Flags",d); };
+  for(const f of Cat.flags){
+    if(!groups[f.group]){ groups[f.group]=el("div",{class:"form"}); v.append(el("fieldset",{},el("legend",{},GROUP_TITLES[f.group]||f.group),groups[f.group])); }
+    const val=saved[f.key], has=f.key in saved;
+    if(UNLOCK_VALUES[f.group]){ const [lo,hi]=UNLOCK_VALUES[f.group];
+      const c=el("input",{type:"checkbox",checked:isInt(val)&&val>=hi,title:f.key+(has?"":"\n(not in this save yet)")});
+      c.onchange=()=>{ try{ write(f.key,c.checked?hi:lo); }catch(e){ fail(e); } };
+      groups[f.group].append(el("label",{},f.label+":"), el("label",{class:"chk"},c,f.group==="NPC"?"Rescued":"Unlocked")); continue; }
+    const lo=f.min??0, hi=f.max??INT_MAX, shown=isInt(val)?val:(f.initial??lo);
+    const i=numInput(shown,Math.max(0,Math.min(lo,shown)),Math.min(INT_MAX,Math.max(hi,shown)),n=>write(f.key,n)); i.title=f.key;
+    groups[f.group].append(el("label",{},f.label+(has?"":" (not set)")+":"), el("div",{class:"bar",style:"margin:0"},i,el("span",{class:"note",style:"margin:0"},`${lo}–${f.max??"∞"}`)));
+  }
+  if(!Cat.flags.length) v.append(el("div",{class:"note"},"The catalog lists no flags."));
+}
+
+/* Storage: the game's grid, with placing (and paying for) items */
+const COST_KEYS=["Money","Meat","Metal","Mustard"];
+let priceCache={}; try{ priceCache=JSON.parse(localStorage.getItem("h3vr2-wiki-prices")||"{}"); }catch(e){}
+async function wikiPrice(it){
+  if(it.id in priceCache) return priceCache[it.id];
+  const j=await (await fetch(`${WIKI}/api.php?action=parse&page=${encodeURIComponent(it.name)}&redirects=1&prop=text&format=json&origin=*`)).json();
+  const html=j?.parse?.text?.["*"]; let out=null;
+  if(html){ const d=new DOMParser().parseFromString(html,"text/html"); d.querySelectorAll("tr").forEach(tr=>tr.append("\n"));
+    const t=(d.body.textContent||"").replace(/ /g," "), num=x=>Number(String(x).replace(/,/g,""));
+    const pr=t.match(/\bPrice[\s:]*([\d,]+)/), vd=t.match(/Vendable[^\n]*?\)\s*:?\s*([\d,]+)\s*\/\s*([\d,]+)\s*\/\s*([\d,]+)/);
+    out={price:pr?num(pr[1]):null, vend:vd?[num(vd[1]),num(vd[2]),num(vd[3])]:null}; }
+  priceCache[it.id]=out; try{ localStorage.setItem("h3vr2-wiki-prices",JSON.stringify(priceCache)); }catch(e){}
+  return out;
+}
+function tabStorage(v, p){
+  if(!p.has("Inventory")) return missing(v,"This save has no Inventory file.");
+  S.inv ??= {page:0, sel:null, place:null, pay:"Money", cost:null, costFor:null};
+  const I=S.inv, pages=invPages(p);
+  if(!pages.length) return missing(v,"No storage pages in this save yet.");
+  I.page=Math.min(Math.max(0,I.page),pages.length-1);
+  const pg=pages[I.page], g=isObj(pg)?pair(pg.gridSize):null, items=list(isObj(pg)?pg.items:null);
+  const placing = I.place ? Cat.byId.get(I.place) : null;
+
+  // page tabs
+  const pbar=el("div",{class:"pages"});
+  pages.forEach((x,n)=>{ const gg=isObj(x)?pair(x.gridSize):null, cnt=list(isObj(x)?x.items:null).length;
+    pbar.append(el("button",{class:n===I.page?"on":"",onclick:()=>{I.page=n;I.sel=null;renderView();}},`Page ${n+1}`,el("span",{},gg&&(gg[0]||gg[1])?`${gg[0]}×${gg[1]} · ${cnt}`:"unused"))); });
+
+  // grid
+  const side=el("div",{class:"invside"}), wrap=el("div",{class:"gridwrap"});
+  if(!g || (g[0]===0&&g[1]===0)){
+    wrap.append(el("div",{class:"empty",style:"padding:40px 10px"},"This page isn't open yet. The game opens it when your other pages are full."));
+  } else {
+    const vEl=document.getElementById("view"), cs=getComputedStyle(vEl), cw=(vEl.clientWidth||900)-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight);
+    const avail=Math.max(300, cw>=1000 ? cw-320-16-10 : cw-10);
+    const cell=Math.max(30,Math.min(64,Math.floor(avail/g[0])));
+    const grid=el("div",{class:"sgrid"}); grid.style.setProperty("--cell",cell+"px"); grid.style.width=(g[0]*cell)+"px"; grid.style.height=(g[1]*cell)+"px";
+    grid.style.backgroundSize=`${cell}px ${cell}px`;
+    let taken; try{ taken=occupied(pg); }catch(e){ taken=null; }
+    items.forEach((w,idx)=>{
+      if(!isObj(w)) return; const a=pair(w.rectMin), b=pair(w.rectSize); if(!a||!b) return;
+      const o=isObj(w.contents)?list(w.contents.Objects)[0]:null, id=isObj(o)&&typeof o.ItemDef==="string"?o.ItemDef:"";
+      const it=Cat.byId.get(id)||{id,name:Cat.nameFor(id),kind:"other",folders:[],footprint:b};
+      const bw=Math.max(b[0],1), bh=Math.max(b[1],1);
+      const tile=el("button",{class:"tile"+(I.sel===idx?" sel":""),title:`${it.name} · ${bw}×${bh}`,onclick:e=>{ e.stopPropagation(); if(placing) return; I.sel=idx; renderView(); }});
+      Object.assign(tile.style,{left:a[0]*cell+"px",top:(g[1]-a[1]-bh)*cell+"px",width:bw*cell+"px",height:bh*cell+"px"});
+      tile.style.setProperty("--acc",accentFor(it));
+      const pic=wikiPic(it,Math.min(320,Math.max(bw,bh)*cell*2|0)); tile.append(pic);
+      if(bw*cell>=70) tile.append(el("span",{class:"tname"},it.name));
+      const kids=fromWrapper(w,I.page)?.children?.length||0; if(kids) tile.append(el("span",{class:"tkids"},String(kids)));
+      grid.append(tile);
+    });
+    if(placing){
+      const [pw,ph]=placing.footprint.map(Number), ghost=el("div",{class:"ghost"}); ghost.style.width=pw*cell+"px"; ghost.style.height=ph*cell+"px"; ghost.hidden=true; grid.append(ghost);
+      const cellAt=e=>{ const r=grid.getBoundingClientRect(); const cx=Math.floor((e.clientX-r.left)/cell - pw/2 + .5), cyTop=Math.floor((e.clientY-r.top)/cell - ph/2 + .5);
+        return [Math.max(0,Math.min(g[0]-pw,cx)), Math.max(0,Math.min(g[1]-ph, g[1]-cyTop-ph))]; };
+      grid.onmousemove=e=>{ const [x,y]=cellAt(e); ghost.hidden=false; ghost.style.left=x*cell+"px"; ghost.style.top=(g[1]-y-ph)*cell+"px";
+        ghost.className="ghost "+(taken&&fits(pg,x,y,pw,ph,taken)?"ok":"bad"); };
+      grid.onmouseleave=()=>{ ghost.hidden=true; };
+      grid.onclick=e=>place(cellAt(e));
+      grid.classList.add("placing");
+    } else grid.onclick=()=>{ if(I.sel!=null){ I.sel=null; renderView(); } };
+    wrap.append(grid, el("div",{class:"note"},placing?"Move over the grid and click to place it. Green fits, red doesn't. Press Esc to stop placing.":"Click an item to see what it is and what's inside it."));
+  }
+
+  function costNow(){ if(!placing||I.pay==="Free") return {}; if(I.pay==="Money") return {Money:I.cost?.price||0}; const vv=I.cost?.vend||[0,0,0]; return {Meat:vv[0]||0,Metal:vv[1]||0,Mustard:vv[2]||0}; }
+  function place(spot){
+    try{ const r=buyItem(p,placing,I.page,spot,costNow()); const paid=Object.entries(costNow()).filter(([,x])=>x>0).map(([k,x])=>`${fmt(x)} ${k.toLowerCase()}`).join(", ");
+      status(`Added ${placing.name} to page ${r.page+1}`+(paid?`, paid ${paid}.`:".")+" Click Save to computer to keep it.","ok");
+      I.sel=list(invPages(p)[r.page].items).length-1; I.page=r.page; if(!document.getElementById("keepPlacing")?.checked) I.place=null; renderView();
+      if(typeof hotdogBurst==="function") hotdogBurst();
+    }catch(e){ fail(e); }
+  }
+
+  // side panel
+  if(placing){
+    const econ=p.has("Economy")?p.data("Economy"):{};
+    const panel=el("div",{class:"panel"});
+    const pic=wikiPic(placing,240); pic.classList.add("big");
+    panel.append(el("div",{class:"ptitle"},"Placing"), pic, el("div",{class:"wname"},placing.name), el("div",{class:"wcatl"},catLabel(placing)+" · "+placing.footprint.join("×")));
+    if(isExperimental(placing)) panel.append(el("div",{class:"warn"},"Experimental: only capsules are confirmed to load in the game. Other items go in with no extra parts (a gun has no magazine, a bag is empty). Your save is backed up when you save; if it doesn't load right, use Restore backup."));
+    const radios=el("div",{class:"pay"});
+    const costBox=el("div",{class:"costs"});
+    const drawCosts=()=>{ costBox.innerHTML="";
+      if(I.pay==="Money"){ const i=el("input",{type:"number",min:"0",value:String(I.cost?.price??0)}); i.onchange=()=>{ I.cost={...(I.cost||{}),price:Math.max(0,Number(i.value)||0)}; };
+        costBox.append(el("label",{},"Price"), i, el("span",{class:"have"},`you have ${fmt(econ.Money??0)}`)); }
+      else if(I.pay==="VendO"){ ["Meat","Metal","Mustard"].forEach((k,n)=>{ const i=el("input",{type:"number",min:"0",value:String(I.cost?.vend?.[n]??0)});
+          i.onchange=()=>{ const vv=[...(I.cost?.vend||[0,0,0])]; vv[n]=Math.max(0,Number(i.value)||0); I.cost={...(I.cost||{}),vend:vv}; };
+          costBox.append(el("label",{},k), i, el("span",{class:"have"},`you have ${fmt(econ[k]??0)}`)); }); }
+      else costBox.append(el("div",{class:"note",style:"margin:0;grid-column:1/-1"},"No resources are taken."));
+    };
+    for(const [k,label] of [["Money","Store price (money)"],["VendO","VendO cost (meat, metal, mustard)"],["Free","Free"]]){
+      const r=el("input",{type:"radio",name:"pay",checked:I.pay===k,onchange:()=>{I.pay=k;drawCosts();}}); radios.append(el("label",{class:"chk"},r,label)); }
+    const priceNote=el("div",{class:"note",style:"margin:4px 0 0"});
+    if(I.costFor!==placing.id){ I.costFor=placing.id; I.cost={price:0,vend:[0,0,0]}; priceNote.textContent="Getting prices from the wiki…";
+      I.costNote="Getting prices from the wiki…";
+      wikiPrice(placing).then(c=>{ if(I.costFor!==placing.id) return; I.cost={price:c?.price??0,vend:c?.vend??[0,0,0]};
+          I.costNote=c&&(c.price!=null||c.vend)?"Prices from the H3VR2 Wiki. You can change them.":"The wiki has no price for this item. Type one in, or pick Free.";
+          if(S.tab==="Storage") renderView(); })
+        .catch(()=>{ if(I.costFor!==placing.id) return; I.costNote="Couldn't reach the wiki for prices. Type one in, or pick Free."; if(S.tab==="Storage") renderView(); });
+    }
+    priceNote.textContent=I.costNote||"";
+    drawCosts();
+    panel.append(el("div",{class:"ptitle",style:"margin-top:10px"},"Pay with"), radios, costBox, priceNote,
+      el("label",{class:"chk",style:"margin-top:8px"},el("input",{type:"checkbox",id:"keepPlacing"}),"Keep placing more of these"),
+      el("div",{class:"bar",style:"margin:10px 0 0"},
+        el("button",{class:"primary",onclick:()=>place(null)},"Put at first free spot"),
+        el("button",{onclick:async()=>{ const id=await pickItem("Pick an item to add",Cat.items.filter(canAdd).sort(byName),I.place); if(id){ I.place=id; renderView(); } }},"Change item…"),
+        el("button",{onclick:()=>{I.place=null;renderView();}},"Stop placing")));
+    side.append(panel);
+  } else {
+    const panel=el("div",{class:"panel"});
+    const w=I.sel!=null?items[I.sel]:null, e=isObj(w)?fromWrapper(w,I.page):null;
+    if(e){
+      const it=Cat.byId.get(e.id)||{id:e.id,name:e.name,kind:"other",folders:[]};
+      const pic=wikiPic(it,240); pic.classList.add("big");
+      panel.append(el("div",{class:"ptitle"},"Selected"), pic, el("div",{class:"wname"},e.name), el("div",{class:"wcatl"},(Cat.byId.has(e.id)?catLabel(it):"Unknown item")+(e.placed?` · ${e.rsize.join("×")} at ${e.rmin.join(",")}`:"")));
+      if(e.children.length){ const ul=el("div",{class:"inside"}); const add=(c,d)=>{ ul.append(el("div",{style:`padding-left:${d*14}px`},"• "+c.name)); c.children.forEach(k=>add(k,d+1)); };
+        e.children.forEach(c=>add(c,0)); panel.append(el("div",{class:"ptitle",style:"margin-top:10px"},`Inside (${e.children.length})`), ul); }
+      if(Cat.byId.has(e.id)) panel.append(el("div",{class:"bar",style:"margin:10px 0 0"},
+        el("button",{onclick:()=>{ S.wiki ??= {cat:"Firearms",q:"",hidden:false,item:null}; S.wiki.item=e.id; S.tab="Wiki"; renderAll(); }},"Open in Wiki"),
+        canAdd(it)?el("button",{onclick:()=>{ I.place=e.id; I.sel=null; renderView(); }},"Add another"):null));
+    } else panel.append(el("div",{class:"ptitle"},"Storage"), el("div",{class:"note"},"Click an item on the grid to see it, or add a new one."));
+    panel.append(el("div",{class:"bar",style:"margin:12px 0 0"},el("button",{class:"primary",onclick:async()=>{ const id=await pickItem("Pick an item to add",Cat.items.filter(canAdd).sort(byName),""); if(id){ I.place=id; I.sel=null; renderView(); } }},"Add an item…")),
+      el("div",{class:"note"},"Tip: open any item in the Wiki tab and click Add to storage."));
+    side.append(panel, quickAddPanel(p, I));
+  }
+  v.append(pbar, el("div",{class:"invwrap"},wrap,side));
+}
+
+/* Quick add: one of every storable item in a category */
+function quickCats(){
+  const items=Cat.items.filter(i=>canAdd(i)&&!i.hidden), out=[];
+  const inCat=(i,key)=> key.startsWith("@")||!key.includes("/") ? wikiCats(i).has(key) : i.folders.some(f=>f===key||f.startsWith(key+"/"));
+  for(const [k,label] of [...TOPS,...EXTRA]){
+    const top=items.filter(i=>inCat(i,k)); if(!top.length) continue;
+    out.push({key:k,label,items:top});
+    const subs=new Set(); top.forEach(i=>{ const sb=wikiSub(i,k); if(sb) subs.add(sb); });
+    [...subs].sort((a,b)=>Cat.folderLabel(a).localeCompare(Cat.folderLabel(b))).forEach(sb=>out.push({key:sb,label:"   "+Cat.folderLabel(sb),items:top.filter(i=>inCat(i,sb))}));
+  }
+  return out;
+}
+function storedIds(p){ const ids=new Set(); for(const pg of invPages(p)) for(const w of list(isObj(pg)?pg.items:null)){ const o=isObj(w)&&isObj(w.contents)?list(w.contents.Objects)[0]:null; if(isObj(o)&&typeof o.ItemDef==="string") ids.add(o.ItemDef); } return ids; }
+function quickAddPanel(p, I){
+  I.qcat ??= "@Gloves"; I.qpay ??= "Free"; I.qskip ??= true;
+  const cats=quickCats(); if(!cats.some(c=>c.key===I.qcat)) I.qcat=cats[0]?.key;
+  const panel=el("div",{class:"panel",style:"margin-top:12px"});
+  const sel=el("select",{style:"width:100%"},cats.map(c=>el("option",{value:c.key},`${c.label} (${c.items.length})`))); sel.value=I.qcat;
+  const btn=el("button",{class:"primary",style:"width:100%;margin-top:10px"});
+  const note=el("div",{class:"note",style:"margin:6px 0 0"});
+  const upd=()=>{ const c=cats.find(x=>x.key===I.qcat); if(!c) return; const have=storedIds(p), todo=I.qskip?c.items.filter(i=>!have.has(i.id)):c.items;
+    btn.textContent=`Add all ${c.label.trim().toLowerCase()} (${todo.length})`; btn.disabled=!todo.length;
+    note.textContent = !todo.length ? "You already have one of each in storage." : (todo.some(isExperimental)?"Experimental for anything that isn't a capsule: items go in empty. Your save is backed up when you save.":""); };
+  sel.onchange=()=>{ I.qcat=sel.value; upd(); };
+  const pay=el("div",{class:"pay",style:"margin-top:8px"});
+  for(const [k,label] of [["Free","Free"],["Money","Pay store prices (money)"],["VendO","Pay VendO costs (meat, metal, mustard)"]])
+    pay.append(el("label",{class:"chk"},el("input",{type:"radio",name:"qpay",checked:I.qpay===k,onchange:()=>{I.qpay=k;}}),label));
+  const skip=el("input",{type:"checkbox",checked:I.qskip,onchange:()=>{I.qskip=skip.checked;upd();}});
+  btn.onclick=async()=>{
+    const c=cats.find(x=>x.key===I.qcat); if(!c) return; const have=storedIds(p), todo=(I.qskip?c.items.filter(i=>!have.has(i.id)):c.items).sort(byName);
+    btn.disabled=true; let added=0, full=[], poor=[], noPrice=0;
+    try{
+      for(const [n,it] of todo.entries()){
+        let cost={};
+        if(I.qpay!=="Free"){ status(`Getting prices from the wiki… ${n+1}/${todo.length}`);
+          let pr=null; try{ pr=await wikiPrice(it); }catch(e){}
+          if(I.qpay==="Money"){ if(pr?.price==null) noPrice++; cost={Money:pr?.price||0}; }
+          else { if(!pr?.vend) noPrice++; const v=pr?.vend||[0,0,0]; cost={Meat:v[0],Metal:v[1],Mustard:v[2]}; } }
+        try{ buyItem(p,it,null,null,cost); added++; }
+        catch(e){ if(/Not enough/.test(e.message)) poor.push(it.name); else full.push(it.name); }
+      }
+    } finally {
+      const parts=[`Added ${added} of ${todo.length} ${c.label.trim().toLowerCase()}.`];
+      if(full.length) parts.push(`${full.length} didn't fit: storage is full (more pages come with Inventory Capacity in Base & Levels).`);
+      if(poor.length) parts.push(`${poor.length} skipped: not enough resources.`);
+      if(noPrice) parts.push(`${noPrice} had no wiki price and went in free.`);
+      if(added) parts.push("Click Save to computer to keep them.");
+      renderView(); status(parts.join("\n"), added?(full.length||poor.length?"warn":"ok"):"err");
+      if(added && typeof hotdogBurst==="function") hotdogBurst();
+    }
+  };
+  panel.append(el("div",{class:"ptitle"},"Quick add"), el("div",{class:"note",style:"margin:0 0 6px"},"Adds one of every item in a category to the first free spots."),
+    sel, pay, el("label",{class:"chk",style:"margin-top:6px"},skip,"Skip items already in storage"), btn, note);
+  upd(); return panel;
+}
+document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&S.inv?.place&&S.tab==="Storage"){ S.inv.place=null; renderView(); } });
+
+/* Worn gear & cosmetics */
+function slotRow(slot, current, onPick, {allowNone=false, locked=null}={}){
+  const opts=Cat.items.filter(i=>i.wearSlot===slot).sort(byName);
+  const sel=el("select",{disabled:!!locked}), filt=el("input",{type:"search",placeholder:"Filter by name",disabled:!!locked});
+  const fill=()=>{ const q=filt.value.toLowerCase(); const keep=sel.value; sel.innerHTML="";
+    if(allowNone) sel.append(el("option",{value:""},"(nothing)"));
+    if(current && !Cat.byId.has(current)) sel.append(el("option",{value:current},Cat.nameFor(current)));
+    opts.filter(i=>!q||i.name.toLowerCase().includes(q)||i.id===keep).forEach(i=>sel.append(el("option",{value:i.id},i.name)));
+    sel.value=keep; };
+  sel.value=current??""; fill(); sel.value=current??"";
+  filt.oninput=fill;
+  sel.onchange=()=>{ try{ onPick(sel.value?Cat.byId.get(sel.value):null); sel.classList.add("changed"); }catch(e){ fail(e); sel.value=current??""; } };
+  return el("div",{},el("div",{class:"slot"},el("label",{},slot+":"),sel,filt),locked?el("div",{class:"warn",style:"margin:-4px 0 10px 98px"},locked):null);
+}
+function tabGear(v, p){
+  if(!playerState(p)) return missing(v,"This save has no worn gear to edit yet (no hub player state).");
+  v.append(el("div",{class:"note"},"What you wear in the hub. A slot whose item still holds things in its pockets can't be changed: empty its pockets in the game first. Health, pockets and status effects are never changed."));
+  for(const s of GEAR_SLOTS) v.append(slotRow(s,getGear(p,s),it=>setGear(p,s,it),{allowNone:true,locked:gearHasContents(p,s)?`The ${s} item still holds items. Empty its pockets in the game first.`:null}));
+}
+function tabCosmetics(v, p){
+  if(!p.has("Cosmetics")) return missing(v,"This save has no Cosmetics file.");
+  v.append(el("div",{class:"note"},"Pick the gloves and outfit your character wears in the hub. The game shows the change the next time the save is loaded."));
+  for(const s of COSMETIC_SLOTS) v.append(slotRow(s,getCosmetic(p,s),it=>{ if(it) setCosmetic(p,s,it); }));
+}
+
+/* Store stock */
+function pickItem(title, items, current){
+  return new Promise(res=>{
+    const dlg=$("#picker"), q=$("#pkSearch"), ls=$("#pkList");
+    $("#pkTitle").textContent=title; q.value="";
+    const fill=()=>{ const t=q.value.toLowerCase(); ls.innerHTML=""; items.filter(i=>!t||i.name.toLowerCase().includes(t)||i.id.toLowerCase().includes(t)).slice(0,1500).forEach(i=>ls.append(el("option",{value:i.id},i.name+"  —  "+lastSeg(i.id)))); ls.value=current; };
+    fill(); q.oninput=fill;
+    const done=val=>{ dlg.close(); res(val); };
+    $("#pkOk").onclick=()=>done(ls.value||null); $("#pkCancel").onclick=()=>done(null); ls.ondblclick=()=>done(ls.value||null);
+    dlg.onclose=()=>res(null);
+    dlg.showModal(); q.focus();
+  });
+}
+function tabStores(v, p){
+  const boxes=listBoxes(p);
+  if(!boxes.length) return missing(v,"This save has no store stock yet.");
+  v.append(el("div",{class:"warn"},"The game restocks shops after you complete a facility level, which replaces edited stock."));
+  const storable=Cat.items.filter(i=>i.storable&&!EXCLUDED.has(i.id)).sort(byName); const tables={};
+  for(const b of boxes){
+    if(!tables[b.store]){ tables[b.store]=el("table",{},el("tr",{},el("th",{},"Shelf"),el("th",{},"Item"),el("th",{style:"width:170px"},"Price"),el("th",{style:"width:120px"},"")));
+      v.append(el("fieldset",{title:b.store},el("legend",{},storeTitle(b.store)),tables[b.store])); }
+    const name=el("span",{},Cat.nameFor(b.item));
+    const price=numInput(b.priceOk?b.price:0,0,INT_MAX,n=>setBoxPrice(p,b.store,b.index,n));
+    if(!b.priceOk) price.title=`Saved price ${JSON.stringify(b.price)} is outside 0..${fmt(INT_MAX)}; kept unless you set one.`;
+    const btn=el("button",{onclick:async()=>{ const id=await pickItem(`Item for ${storeTitle(b.store)} · ${b.section}`,storable,b.item); if(!id) return;
+      try{ setBoxItem(p,b.store,b.index,Cat.byId.get(id)); b.item=id; name.textContent=Cat.nameFor(id); name.style.color="var(--warn)"; }catch(e){ fail(e); } }},"Change item…");
+    tables[b.store].append(el("tr",{},el("td",{class:"id"},b.section),el("td",{},name),el("td",{},price),el("td",{},btn)));
+  }
+}
+
+/* Scans */
+function tabScans(v, p){
+  if(!p.has("ScanData")) return missing(v,"This save has no scan data.");
+  const scanned=new Set(getScanned(p));
+  const box=el("div",{class:"tree"}), cnt=el("span",{class:"note",style:"margin:0"});
+  const all=[...Cat.scannables.map(s=>({id:s.id,label:s.label})), ...[...scanned].filter(id=>!Cat.scannables.some(s=>s.id===id)).map(id=>({id,label:lastSeg(id)+" (unknown)"}))];
+  const upd=()=>cnt.textContent=`${getScanned(p).length} of ${Cat.scannables.length} scanned`;
+  for(const s of all) box.append(el("label",{class:"item"},el("input",{type:"checkbox",checked:scanned.has(s.id),onchange:e=>{
+    const cur=getScanned(p); try{ setScanned(p, e.target.checked?[...cur,s.id]:cur.filter(x=>x!==s.id)); upd(); }catch(er){ fail(er); } }}),s.label));
+  v.append(el("div",{class:"bar"},el("button",{class:"primary",onclick:()=>{ const cur=getScanned(p); try{ setScanned(p,[...cur,...Cat.scannables.map(s=>s.id).filter(i=>!cur.includes(i))]); renderView(); status("Every WienRpedia entry is marked scanned.","ok"); hotdogBurst(); }catch(e){ fail(e); } }},"Mark all scanned"),cnt), box);
+  upd();
+}
+
+
+/* Wiki: every item, by category, with its picture from wiki.h3vr2.com */
+const WIKI="https://wiki.h3vr2.com";
+const TOPS=[["Firearms","Firearms","#d9442b"],["Rounds","Ammo","#c9a043"],["RoundContainers","Magazines & clips","#8a8d92"],["Attachments","Attachments","#5fa8d3"],
+  ["Explosives","Explosives","#7aa34a"],["MeleeWeapons","Melee weapons","#b8bcc2"],["Wearables","Wearables","#9b7bd1"],["Sosig","Sosig gear","#e5732f"],
+  ["ToolsAndToys","Tools & toys","#f2b705"],["Props","Props & targets","#c48b5a"]];
+const EXTRA=[["@Gloves","Gloves","#9b7bd1"],["@keycard","Keycards","#d9442b"],["@capsule","Capsules","#f2b705"],["@container","Containers","#c48b5a"],["@other","Everything else","#a39a87"]];
+function wikiCats(it){
+  const out=new Set(); for(const f of it.folders) out.add(f.split("/")[0]);
+  if(it.wearSlot==="Gloves") out.add("@Gloves");
+  if(!it.folders.length){ if(it.kind==="keycard") out.add("@keycard"); else if(it.kind==="capsule") out.add("@capsule"); else if(it.kind==="container") out.add("@container"); else if(it.wearSlot) out.add("Wearables"); else out.add("@other"); }
+  return out;
+}
+function wikiSub(it, top){ const f=it.folders.find(x=>x.split("/")[0]===top); return f && f.split("/").length>1 ? f.split("/").slice(0,2).join("/") : null; }
+function catLabel(it){
+  const f=it.folders[0]; if(f) return f.split("/").map((_,i,a)=>Cat.folderLabel(a.slice(0,i+1).join("/"))).slice(-2).join(" · ");
+  return it.wearSlot ? "Wearable · "+it.wearSlot : ({keycard:"Keycard",capsule:"Capsule",container:"Container"}[it.kind]||"Item");
+}
+function accentFor(it){ const top=[...wikiCats(it)][0]; return ([...TOPS,...EXTRA].find(t=>t[0]===top)||[,,"#a39a87"])[2]; }
+function iconFor(it){
+  const f=(it.folders[0]||"")+"/"+it.id, k=it.kind, w=it.wearSlot;
+  if(w==="Gloves") return "i-glove"; if(w==="Outfit") return "i-outfit"; if(w==="Head") return "i-helmet"; if(w==="Face"||w==="Ears") return "i-face";
+  if(w==="Belt") return "i-belt"; if(w==="Chest"||w==="Backpack"||/Torso/.test(f)) return "i-vest";
+  if(k==="keycard") return "i-card"; if(k==="capsule") return "i-capsule"; if(k==="container") return "i-crate";
+  if(/Shotgun|ShotgunShell/.test(f)) return k==="ammo"?"i-shell":"i-shotgun";
+  if(k==="ammo"||/Rounds/.test(f)) return "i-round"; if(k==="magazine"||/RoundContainers/.test(f)) return "i-mag";
+  if(/Pistol/.test(f)&&k==="firearm") return "gun"; if(k==="firearm"||/SosigGun/.test(f)) return /Pistol|Revolver/i.test(f)?"gun":"i-rifle";
+  if(/Sight/.test(f)) return "i-sight"; if(/MuzzleDevice/.test(f)) return "i-muzzle"; if(/Bayonet|Melee/.test(f)) return "i-knife";
+  if(k==="attachment"||/Attachments/.test(f)) return "i-attach"; if(/Explosive/.test(f)) return "i-grenade"; if(/Target/.test(f)) return "i-target";
+  if(/Tools|Horseshoe|DevTool|Measure/.test(f)) return "i-tool"; if(/Squottle/i.test(it.id)) return "i-squottle";
+  if(/Sosig|Meat|Mustard/i.test(it.id+it.name)) return "hd"; return "i-box";
+}
+const wikiPage = it => WIKI+"/"+encodeURIComponent(it.name.replace(/ /g,"_")).replace(/%2F/g,"/");
+let wikiCache={}; try{ wikiCache=JSON.parse(localStorage.getItem("h3vr2-wiki-pics")||"{}"); }catch(e){}
+const saveWikiCache=()=>{ try{ localStorage.setItem("h3vr2-wiki-pics",JSON.stringify(wikiCache)); }catch(e){} };
+async function wikiPicByName(it, size){ // fallback: first picture on the wiki page named after the item
+  const u=`${WIKI}/api.php?action=query&titles=${encodeURIComponent(it.name)}&redirects=1&generator=images&gimlimit=5&prop=imageinfo&iiprop=url&iiurlwidth=${size}&format=json&origin=*`;
+  const j=await (await fetch(u)).json(); const pages=Object.values(j?.query?.pages||{}).filter(p=>p.imageinfo&&!/logo|icon/i.test(p.title));
+  const lk=lastSeg(it.id).toLowerCase(); pages.sort((a,b)=>(b.title.toLowerCase().includes(lk))-(a.title.toLowerCase().includes(lk)));
+  return pages[0]?.imageinfo[0]?.thumburl || pages[0]?.imageinfo[0]?.url || null;
+}
+function wikiPic(it, size){
+  const box=el("div",{class:"wpic"}); box.style.setProperty("--acc",accentFor(it));
+  const draw=()=>{ box.innerHTML=""; box.append(useSvg(iconFor(it))); };
+  const show=(src,tag)=>{ const img=el("img",{alt:it.name,loading:"lazy",referrerpolicy:"no-referrer"}); img.src=src;
+    img.onerror=()=>{ if(tag==="id"){ wikiCache[it.id]=0; tryName(); } else { wikiCache[it.id]=null; saveWikiCache(); draw(); } };
+    img.onload=()=>{ if(tag==="id"&&wikiCache[it.id]!=="id"){ wikiCache[it.id]="id"; saveWikiCache(); } };
+    box.innerHTML=""; box.append(img, el("span",{class:"src"},"wiki")); };
+  const tryName=async()=>{ draw(); try{ const src=await wikiPicByName(it,size); if(src){ wikiCache[it.id]=src.replace(/\/\d+px-/,"/__px-"); saveWikiCache(); show(src,"name"); } else { wikiCache[it.id]=null; saveWikiCache(); } }catch(e){} };
+  const c=wikiCache[it.id];
+  if(c===null) draw();
+  else if(typeof c==="string" && c!=="id") show(c.replace("/__px-",`/${size}px-`),"name");
+  else show(`${WIKI}/Special:FilePath/${encodeURIComponent(lastSeg(it.id))}.png?width=${size}`,"id");
+  return box;
+}
+function badgeRow(it, p){
+  const b=el("div",{class:"wbadges"}); const unl=p&&p.has("VendOS") ? new Set(list(p.data("VendOS").UploadedItems)) : null;
+  if(it.spawnable) b.append(el("span",{class:"pill"+(unl&&unl.has(it.id)?" on":"")},unl&&unl.has(it.id)?"unlocked":"spawnable"));
+  if(it.footprint) b.append(el("span",{class:"pill"},it.footprint.join("×")));
+  if(it.wearSlot) b.append(el("span",{class:"pill"},it.wearSlot));
+  if(it.hidden) b.append(el("span",{class:"pill"},"hidden"));
+  return b;
+}
+function tabWiki(v, p){
+  S.wiki ??= {cat:"Firearms", q:"", hidden:false, item:null};
+  const W=S.wiki;
+  if(W.item){ return wikiDetail(v,p,Cat.byId.get(W.item)); }
+  const items=Cat.items.filter(i=>W.hidden||!i.hidden);
+  const count={"*":items.length}; for(const i of items) for(const c of wikiCats(i)){ count[c]=(count[c]||0)+1; const sb=wikiSub(i,c); if(sb) count[sb]=(count[sb]||0)+1; }
+  const cats=el("div",{class:"wcats"});
+  const catBtn=(key,label,sub)=>cats.append(el("button",{class:"wcat"+(sub?" sub":"")+(W.cat===key&&!W.q?" on":""),onclick:()=>{W.cat=key;W.q="";renderView();}},label,el("span",{},String(count[key]||0))));
+  catBtn("*","All items"); 
+  for(const [k,label] of [...TOPS,...EXTRA]){ if(!count[k]) continue; catBtn(k,label);
+    if(W.cat===k||W.cat.startsWith(k+"/")) Object.keys(count).filter(x=>x.startsWith(k+"/")).sort((a,b)=>Cat.folderLabel(a).localeCompare(Cat.folderLabel(b))).forEach(sb=>catBtn(sb,Cat.folderLabel(sb),true)); }
+  const q=el("input",{type:"search",placeholder:"Search all items by name",value:W.q}), hid=el("input",{type:"checkbox",checked:W.hidden});
+  const grid=el("div",{class:"wgrid"}), info=el("span",{class:"note",style:"margin:0"});
+  const draw=()=>{
+    const t=W.q.trim().toLowerCase();
+    let shown = t ? items.filter(i=>i.name.toLowerCase().includes(t)||lastSeg(i.id).toLowerCase().includes(t))
+      : W.cat==="*" ? items : W.cat.includes("/") ? items.filter(i=>i.folders.some(f=>f===W.cat||f.startsWith(W.cat+"/"))) : items.filter(i=>wikiCats(i).has(W.cat));
+    shown=[...shown].sort(byName); grid.innerHTML="";
+    info.textContent=`${shown.length} item${shown.length===1?"":"s"}`;
+    const io=new IntersectionObserver(es=>es.forEach(e=>{ if(e.isIntersecting){ io.unobserve(e.target); const it=Cat.byId.get(e.target.dataset.id); e.target.firstChild.replaceWith(wikiPic(it,160)); } }),{root:document.getElementById("view"),rootMargin:"300px"});
+    for(const it of shown){
+      const ph=el("div",{class:"wpic"}); ph.style.setProperty("--acc",accentFor(it)); ph.append(useSvg(iconFor(it)));
+      const card=el("button",{class:"wcard","data-id":it.id,title:it.name,onclick:()=>{W.item=it.id; renderView(); document.getElementById("view").scrollTop=0;}},
+        ph, el("div",{class:"wbody"},el("div",{class:"wname"},it.name),el("div",{class:"wcatl"},catLabel(it)),badgeRow(it,p)));
+      card.style.setProperty("--acc",accentFor(it)); grid.append(card); io.observe(card);
+    }
+    if(!shown.length) grid.append(el("div",{class:"note"},"No items match."));
+  };
+  q.oninput=()=>{ W.q=q.value; cats.querySelectorAll(".wcat").forEach(b=>b.classList.remove("on")); draw(); };
+  hid.onchange=()=>{ W.hidden=hid.checked; renderView(); };
+  v.append(el("div",{class:"bar"},q,el("label",{class:"chk"},hid,"Show hidden items"),info),
+    el("div",{class:"wiki"},cats,el("div",{},grid,el("p",{class:"note"},"Pictures and item pages come from the H3VR2 Wiki (",el("a",{class:"wlink",href:WIKI,target:"_blank",rel:"noopener"},"wiki.h3vr2.com"),") and load while you're online. Items without a wiki picture show a drawing of their type."))));
+  draw();
+}
+function wikiDetail(v, p, it){
+  const W=S.wiki; if(!it){ W.item=null; return tabWiki(v,p); }
+  const back=el("button",{onclick:()=>{W.item=null;renderView();}},"← Back to items");
+  const pic=wikiPic(it,400);
+  const kv=el("dl",{class:"kv"}); const row=(k,val)=>{ if(val!=null&&val!=="") kv.append(el("dt",{},k),el("dd",{},val)); };
+  row("Category", it.folders.length ? it.folders.map(f=>f.split("/").map((_,i,a)=>Cat.folderLabel(a.slice(0,i+1).join("/"))).join(" › ")).join("\n") : catLabel(it));
+  row("Type", it.kind); row("Grid size", it.footprint?it.footprint.join(" × "):"—"); row("Worn on", it.wearSlot);
+  row("Spawner", it.spawnable?"Can be unlocked in VendO":"Not in the spawner"); row("Storage", it.storable?"Can be stored":"Can't be stored");
+  if(it.hidden) row("Hidden","Yes (not shown in the game's lists)");
+  row("Game ID", el("span",{class:"id"},it.id));
+  const acts=el("div",{class:"bar"});
+  acts.append(el("a",{class:"wlink",href:wikiPage(it),target:"_blank",rel:"noopener"},"Open on the H3VR2 Wiki ↗"));
+  if(p && it.spawnable && p.has("VendOS")){ const d0=list(p.data("VendOS").UploadedItems);
+    const c=el("input",{type:"checkbox",checked:d0.includes(it.id),onchange:()=>{ const d=p.data("VendOS"); let u=list(d.UploadedItems).filter(x=>x!==it.id); if(c.checked) u.push(it.id); d.UploadedItems=u; p.setData("VendOS",d); }});
+    acts.append(el("label",{class:"chk"},c,"Unlocked in the VendO spawner")); }
+  if(p && canAdd(it) && p.has("Inventory")) acts.append(el("button",{class:"primary",onclick:()=>{ S.inv ??= {page:0,sel:null,place:null,pay:"Money",cost:null,costFor:null}; S.inv.place=it.id; S.inv.sel=null; S.tab="Storage"; renderAll(); }},"Add to storage…"));
+  if(p && it.wearSlot && COSMETIC_SLOTS.includes(it.wearSlot) && p.has("Cosmetics")) acts.append(el("button",{onclick:()=>{ try{ setCosmetic(p,it.wearSlot,it); status(`Now wearing ${it.name}.`,"ok"); }catch(e){ fail(e); } }},"Wear these "+it.wearSlot.toLowerCase()));
+  pic.style.setProperty("--acc",accentFor(it));
+  v.append(el("div",{class:"bar"},back), el("div",{class:"wdet"},pic,el("div",{},el("h2",{},it.name),el("div",{class:"wcatl"},catLabel(it)),badgeRow(it,p),kv,acts)));
+  kv.querySelectorAll("dd").forEach(d=>d.style.whiteSpace="pre-line");
+}
+/* All files (raw values) */
+function leaves(o, path=[], out=[]){
+  if(Array.isArray(o)) o.forEach((x,i)=>leaves(x,[...path,i],out));
+  else if(isObj(o)) for(const k of Object.keys(o)) leaves(o[k],[...path,k],out);
+  else out.push({path, value:o});
+  return out;
+}
+function tabFiles(v, p){
+  S.rawFile = S.rawFile && p.has(S.rawFile) ? S.rawFile : p.names()[0];
+  const fsel=el("select",{},p.names().map(n=>el("option",{value:n},n+(WRITABLE.has(n)?"":" (read-only)")+(p.files.get(n).dirty?" *":""))));
+  fsel.value=S.rawFile; fsel.onchange=()=>{ S.rawFile=fsel.value; renderView(); };
+  const name=S.rawFile, f=p.files.get(name), canEdit=WRITABLE.has(name);
+  if(f.err){ v.append(el("div",{class:"bar"},fsel), el("div",{class:"warn"},`Can't read ${name}: ${f.err}`)); return; }
+  const data=p.data(name), all=leaves(data);
+  const q=el("input",{type:"search",placeholder:"Search names or values…"}), nums=el("input",{type:"checkbox"}), tbl=el("table");
+  v.append(el("div",{class:"bar"},fsel,q,el("label",{class:"chk"},nums,"Numbers only"),el("span",{class:"note",style:"margin:0"},`${all.length} values`)),
+    canEdit?el("div",{class:"note"},"Advanced: edits here write straight into the file. Prefer the other tabs, which check values for you."):el("div",{class:"note"},"The original editor never writes this file, so it's shown read-only."), tbl);
+  const draw=()=>{ const t=q.value.toLowerCase(); tbl.innerHTML="";
+    const rows=all.filter(r=>(!nums.checked||typeof r.value==="number"||r.value instanceof Num)&&(!t||r.path.join(".").toLowerCase().includes(t)||String(r.value instanceof Num?r.value.s:r.value).toLowerCase().includes(t)));
+    rows.slice(0,2000).forEach(r=>{
+      const kind=r.value instanceof Num?"number":r.value===null?"null":typeof r.value;
+      const inp=el("input",{value:r.value instanceof Num?r.value.s:String(r.value),disabled:!canEdit,style:"width:100%"});
+      inp.onchange=()=>{ let nv=inp.value.trim();
+        if(kind==="number"){ const n=Number(nv.replace(/,/g,"")); if(!isFinite(n)) return status("That's not a number.","err");
+          nv = r.value instanceof Num && /[.eE]/.test(r.value.s) ? fl(n) : (Number.isSafeInteger(n)||!Number.isInteger(n)?n:new Num(nv)); }
+        else if(kind==="boolean"){ if(!/^(true|false)$/.test(nv)) return status("Enter true or false.","err"); nv=nv==="true"; }
+        else if(kind==="null" && nv==="null") nv=null;
+        const d=p.data(name); let o=d; for(const k of r.path.slice(0,-1)) o=o[k]; o[r.path.at(-1)]=nv;
+        try{ p.setData(name,d); r.value=nv; inp.classList.add("changed"); }catch(e){ fail(e); } };
+      tbl.append(el("tr",{},el("td",{class:"k",style:"width:50%"},r.path.join(" › ")),el("td",{class:"id",style:"width:60px"},kind),el("td",{},inp)));
+    });
+    if(rows.length>2000) tbl.append(el("tr",{},el("td",{colspan:"3",class:"note"},`Showing 2000 of ${rows.length}. Search to narrow it down.`)));
+  };
+  q.oninput=draw; nums.onchange=draw; draw();
+}
+
+
+/* ===================== hot dogs & guns ===================== */
+const SVGNS="http://www.w3.org/2000/svg";
+function useSvg(id, cls){ const s=document.createElementNS(SVGNS,"svg"); if(cls) s.setAttribute("class",cls); const u=document.createElementNS(SVGNS,"use"); u.setAttribute("href","#"+id); s.append(u); return s; }
+function scene(){
+  const d=el("div",{class:"scene","aria-hidden":"true"});
+  d.append(useSvg("gun","gun"), useSvg("boom","flash"), useSvg("hd","dog"), useSvg("hd","dog d2"), useSvg("hd","dog d3"), el("div",{class:"floor"}));
+  return d;
+}
+const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+(function(){ // drifting background hot dogs
+  if(calm()) return;
+  const L=document.getElementById("fxlayer");
+  for(let i=0;i<14;i++){ const s=useSvg("hd"); const r0=Math.random()*360|0;
+    s.style.left=(Math.random()*96)+"%"; s.style.setProperty("--r0",r0+"deg"); s.style.setProperty("--r1",(r0+(Math.random()<.5?-1:1)*(180+Math.random()*360|0))+"deg");
+    const dur=22+Math.random()*26; s.style.animationDuration=dur+"s"; s.style.animationDelay=(-Math.random()*dur)+"s";
+    const k=.6+Math.random()*.9; s.style.width=64*k+"px"; s.style.height=28*k+"px"; L.append(s); }
+})();
+function hotdogBurst(){ // a burst of hot dogs from the Save button
+  if(calm()) return;
+  const b=document.getElementById("bSave").getBoundingClientRect(), x=b.left+b.width/2, y=b.top+b.height/2;
+  for(let i=0;i<18;i++){ const s=useSvg("hd","burst"); s.style.left=(x-27)+"px"; s.style.top=(y-12)+"px"; document.body.append(s);
+    const a=Math.random()*Math.PI*2, d=120+Math.random()*260, dx=Math.cos(a)*d, dy=Math.sin(a)*d*.6+40+Math.random()*120, rot=(Math.random()<.5?-1:1)*(360+Math.random()*540);
+    s.animate([{transform:"translate(0,0) rotate(0) scale(.4)",opacity:1},{transform:`translate(${dx*.6}px,${dy*.2-90}px) rotate(${rot*.5}deg) scale(1)`,opacity:1,offset:.45},{transform:`translate(${dx}px,${dy+160}px) rotate(${rot}deg) scale(.9)`,opacity:0}],
+      {duration:1300+Math.random()*500,easing:"cubic-bezier(.2,.7,.4,1)"}).onfinish=()=>s.remove(); }
+}
+/* ===================== saving, backups, restore ===================== */
+async function ensureWrite(h){ if(!h.queryPermission) return; if(await h.queryPermission({mode:"readwrite"})==="granted") return; if(await h.requestPermission({mode:"readwrite"})!=="granted") throw new Error("Permission to change the save folder wasn't given."); }
+async function chooseBackupDir(){
+  const d=await window.showDirectoryPicker({id:"h3vr2-backups",mode:"readwrite",startIn:"documents"});
+  if(S.curEntry && (await S.curEntry.base.isSameEntry(d) || (S.curEntry.dir && await S.curEntry.dir.isSameEntry(d)))) throw new Error("Pick a backup folder outside your save folder (for example Documents).");
+  S.backupDir=d; $("#backupInfo").textContent=`Backups go to the folder "${d.name}", in H3VR2_SaveBackups.`; return d;
+}
+const stamp = () => { const t=new Date(), z=n=>String(n).padStart(2,"0"); return `${t.getFullYear()}-${z(t.getMonth()+1)}-${z(t.getDate())}_${z(t.getHours())}${z(t.getMinutes())}${z(t.getSeconds())}`; };
+async function backupProfile(entry, why){
+  const root = S.backupDir || await chooseBackupDir();
+  await ensureWrite(root);
+  const store=await root.getDirectoryHandle("H3VR2_SaveBackups",{create:true});
+  const folderName=`${entry.name}_${stamp()}_${why}`;
+  const dest=await (await (await store.getDirectoryHandle(folderName,{create:true})).getDirectoryHandle(entry.name,{create:true})).getDirectoryHandle("footlong.base",{create:true});
+  let n=0;
+  for await (const [fname,h] of entry.base.entries()){ if(h.kind!=="file") continue;
+    const bytes=new Uint8Array(await (await h.getFile()).arrayBuffer());
+    const w=await (await dest.getFileHandle(fname,{create:true})).createWritable(); await w.write(bytes); await w.close();
+    const back=new Uint8Array(await (await (await dest.getFileHandle(fname)).getFile()).arrayBuffer());
+    if(!sameBytes(bytes,back)) throw new Error(`The backup copy of ${fname} didn't match. Nothing was saved.`);
+    n++; }
+  return `H3VR2_SaveBackups/${folderName} (${n} files)`;
+}
+async function save(){
+  const p=S.cur, entry=S.curEntry; if(!p) return;
+  const names=p.dirty(); if(!names.length) return;
+  if(!HAS_RAW) return status("This browser can't write the save exactly. Update Edge or Chrome and try again.","err");
+  $("#bSave").disabled=true; status("Checking the save on disk…");
+  try{
+    await ensureWrite(entry.base);
+    const disk=await Profile.load(entry.name, entry.base);
+    for(const n of names){ const f=disk.files.get(n);
+      if(!f) throw new Error(`${n} is missing from the folder now. Reload and edit again.`);
+      if(!sameBytes(f.raw, p.files.get(n).raw)) throw new Error(`${n} changed on disk since it was opened (did the game save?). Nothing was written. Click Reload and make your edits again.`); }
+    const st=runState(disk);
+    if(st==="never_run") throw new Error(`${entry.name} hasn't done a facility run yet. For safety, edits are only saved to a save that has: play one run, quit, then try again.`);
+    if(st!=="none") throw new Error(`${entry.name} has a run in progress (or its run state can't be read). Finish or abandon the run in the game, quit, then try again.`);
+    status("Backing up…");
+    const where=await backupProfile(entry,"before-edit");
+    status("Writing…");
+    const blobs={}; for(const n of names) blobs[n]=await p.encode(n);
+    for(const n of names){ const h=p.files.get(n).handle; const w=await h.createWritable(); await w.write(blobs[n]); await w.close(); }
+    const bad=[];
+    for(const n of names){ const back=new Uint8Array(await (await p.files.get(n).handle.getFile()).arrayBuffer());
+      if(!sameBytes(back,blobs[n])) bad.push(n); else { const f=p.files.get(n); f.raw=back; f.orig=jstr(f.env.Data); f.dirty=false; } }
+    if(bad.length) throw new Error(`Checking the written files failed for ${bad.join(", ")}. Restore the backup in ${where}.`);
+    onEdited(); renderInfo(); status(`Saved ${names.join(", ")}.\nBackup of the old save: ${where}`,"ok");
+    hotdogBurst();
+  }catch(e){ if(e.name==="AbortError") status("Save cancelled: a backup folder is needed before saving.","warn"); else fail(e); onEdited(true); }
+}
+async function restore(){
+  const entry=S.curEntry; if(!entry) return;
+  if(S.cur.dirty().length && !confirm("Restoring discards your unsaved edits. Continue?")) return;
+  try{
+    const pick=await window.showDirectoryPicker({id:"h3vr2-restore",mode:"read",startIn:S.backupDir||"documents"});
+    const src=(await findProfiles(pick))[0]; if(!src) throw new Error(`${pick.name} isn't a backup of a save. Pick a folder from H3VR2_SaveBackups.`);
+    if(await src.base.isSameEntry(entry.base)) throw new Error("That's the open save itself. Pick a backup folder.");
+    const files=[]; for await (const [n,h] of src.base.entries()) if(h.kind==="file"&&n.endsWith(SUFFIX)) files.push([n,h]);
+    if(!files.length) throw new Error("That backup has no save files.");
+    await ensureWrite(entry.base);
+    const target=await Profile.load(entry.name, entry.base);
+    const st=runState(target);
+    if(st==="run") throw new Error(`${entry.name} has a run in progress. Finish or abandon it in the game, quit, then restore.`);
+    if(st==="unknown" && !confirm(`${entry.name}'s run state can't be read. Restore over it anyway? (It's backed up first.)`)) return;
+    if(!confirm(`Replace ${entry.name} with the backup "${pick.name}" (${files.length} files)? The current save is backed up first.`)) return;
+    status("Backing up the current save…");
+    const where=await backupProfile(entry,"before-restore");
+    const keep=new Set(files.map(([n])=>n));
+    for(const [n,h] of files){ const bytes=new Uint8Array(await (await h.getFile()).arrayBuffer());
+      const w=await (await entry.base.getFileHandle(n,{create:true})).createWritable(); await w.write(bytes); await w.close(); }
+    for await (const [n,h] of entry.base.entries()) if(h.kind==="file"&&n.endsWith(SUFFIX)&&!keep.has(n)) await entry.base.removeEntry(n);
+    await loadProfile(entry);
+    status(`Restored ${entry.name} from ${pick.name}.\nThe save it replaced is in ${where}.`,"ok");
+  }catch(e){ if(e.name!=="AbortError") fail(e); }
+}
+
+/* ===================== wiring ===================== */
+$("#bOpen").onclick=async()=>{ if(!window.showDirectoryPicker) return status("Opening folders needs Edge or Chrome.","err");
+  try{ await openDir(await window.showDirectoryPicker({id:"h3vr2-save",mode:"readwrite"})); }catch(e){ if(e.name!=="AbortError") fail(e); } };
+$("#bReload").onclick=async()=>{ if(S.cur&&S.cur.dirty().length&&!confirm("Discard your unsaved edits?")) return; await loadProfile(S.curEntry); };
+$("#bRevert").onclick=async()=>{ if(confirm("Undo every edit since the last save?")) await loadProfile(S.curEntry); };
+$("#bSave").onclick=save;
+$("#bRestore").onclick=restore;
+$("#bBackupDir").onclick=async()=>{ try{ await chooseBackupDir(); status("Backup folder set.","ok"); }catch(e){ if(e.name!=="AbortError") fail(e); } };
+const drop=$("#drop");
+document.addEventListener("dragover",e=>{e.preventDefault();drop.classList.add("over");});
+document.addEventListener("dragleave",e=>{ if(!e.relatedTarget) drop.classList.remove("over"); });
+document.addEventListener("drop",async e=>{ e.preventDefault(); drop.classList.remove("over");
+  const it=[...e.dataTransfer.items][0]; if(!it?.getAsFileSystemHandle) return status("Dropping folders needs Edge or Chrome. Use Open folder… instead.","err");
+  const h=await it.getAsFileSystemHandle(); if(h?.kind!=="directory") return status("Drop a folder (Profile0 or SaveData), not a single file.","err");
+  try{ await openDir(h); }catch(er){ fail(er); } });
+renderAll();
+window.H3 = {Profile, jparse, jstr, runState, levelForXp, addItem, setCosmetic, setGear, getGear, gearHasContents, setBoxPrice, setBoxItem, listBoxes, setScanned, getScanned, Cat, S, loadProfile, save, renderAll};
+</script>
+<script>
+"use strict";
+/* ===== Sound: interface effects and an original menu loop, all generated live (no recordings) ===== */
+const Sound = (() => {
+  let set = {music:true, sfx:true, vol:0.6};
+  try{ Object.assign(set, JSON.parse(localStorage.getItem("h3vr2-sound")||"{}")); }catch(e){}
+  const keep = () => { try{ localStorage.setItem("h3vr2-sound", JSON.stringify(set)); }catch(e){} };
+  let ctx=null, master, sfxBus, musBus, noiseBuf, playing=false, timer=null, step=0, nextT=0;
+  function init(){
+    if(ctx) return ctx.state==="suspended" ? ctx.resume() : null;
+    const AC = window.AudioContext || window.webkitAudioContext; if(!AC) return;
+    ctx = new AC();
+    const comp = ctx.createDynamicsCompressor(); comp.threshold.value=-14; comp.ratio.value=4; comp.connect(ctx.destination);
+    master = ctx.createGain(); master.gain.value=set.vol; master.connect(comp);
+    sfxBus = ctx.createGain(); sfxBus.gain.value=0.55; sfxBus.connect(master);
+    musBus = ctx.createGain(); musBus.gain.value=0; musBus.connect(master);
+    noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); const d=noiseBuf.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1;
+    if(set.music) startMusic();
+  }
+  // ---- building blocks ----
+  function tone(bus, f, t, dur, {type="sine", vol=.3, a=.004, slide=null, det=0}={}){
+    const o=ctx.createOscillator(), g=ctx.createGain(); o.type=type; o.frequency.setValueAtTime(f,t); o.detune.value=det;
+    if(slide) o.frequency.exponentialRampToValueAtTime(slide, t+dur);
+    g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(vol,t+a); g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+    o.connect(g); g.connect(bus); o.start(t); o.stop(t+dur+.02);
+  }
+  function noise(bus, t, dur, {f=4000, type="highpass", vol=.2, q=.8}={}){
+    const n=ctx.createBufferSource(), fl=ctx.createBiquadFilter(), g=ctx.createGain(); n.buffer=noiseBuf;
+    fl.type=type; fl.frequency.value=f; fl.Q.value=q; g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+    n.connect(fl); fl.connect(g); g.connect(bus); n.start(t, Math.random()*.5); n.stop(t+dur+.02);
+  }
+  // ---- interface effects ----
+  const FX = {
+    click:  t=>{ tone(sfxBus,1900,t,.035,{type:"square",vol:.06}); noise(sfxBus,t,.02,{f:6000,vol:.05}); },
+    hover:  t=>{ tone(sfxBus,2600,t,.018,{vol:.025}); },
+    tick:   t=>{ tone(sfxBus,1300,t,.03,{type:"triangle",vol:.12}); },
+    tab:    t=>{ tone(sfxBus,620,t,.07,{type:"triangle",vol:.14}); tone(sfxBus,930,t+.045,.09,{type:"triangle",vol:.12}); noise(sfxBus,t,.08,{f:2500,type:"bandpass",vol:.06,q:2}); },
+    confirm:t=>{ tone(sfxBus,523,t,.12,{vol:.18}); tone(sfxBus,784,t+.06,.18,{vol:.16}); tone(sfxBus,1568,t+.06,.12,{vol:.04}); },
+    open:   t=>{ tone(sfxBus,280,t,.16,{type:"triangle",vol:.14,slide:880}); noise(sfxBus,t,.16,{f:1800,type:"bandpass",vol:.08,q:1.5}); tone(sfxBus,1320,t+.12,.14,{vol:.05}); },
+    close:  t=>{ tone(sfxBus,760,t,.13,{type:"triangle",vol:.12,slide:300}); noise(sfxBus,t,.1,{f:1400,type:"bandpass",vol:.05,q:1.5}); },
+    select: t=>{ tone(sfxBus,880,t,.05,{type:"triangle",vol:.12}); tone(sfxBus,1175,t+.035,.07,{type:"triangle",vol:.1}); },
+    success:t=>{ [523,659,784,1047].forEach((f,i)=>tone(sfxBus,f,t+i*.07,.22,{type:"triangle",vol:.15})); tone(sfxBus,2093,t+.3,.35,{vol:.06}); noise(sfxBus,t+.28,.25,{f:7000,vol:.04}); },
+    error:  t=>{ tone(sfxBus,150,t,.12,{type:"square",vol:.08}); tone(sfxBus,120,t+.13,.18,{type:"square",vol:.08}); },
+    place:  t=>{ tone(sfxBus,140,t,.18,{vol:.3,slide:55}); noise(sfxBus,t,.08,{f:900,type:"lowpass",vol:.18}); tone(sfxBus,1800,t+.02,.05,{type:"square",vol:.03}); },
+  };
+  let lastHover=0;
+  function play(name){
+    if(!set.sfx || !ctx || ctx.state!=="running") return;
+    if(name==="hover"){ const n=performance.now(); if(n-lastHover<45) return; lastHover=n; }
+    FX[name]?.(ctx.currentTime+.005);
+  }
+  // ---- menu music: an original laid-back funk loop (92 bpm), scheduled ahead ----
+  const BPM=92, S16=60/BPM/4, mid=n=>440*2**((n-69)/12);
+  const CHORDS=[[50,57,60,65,69],[43,55,59,62,65],[48,55,59,64,67],[45,55,61,64,67]];   // Dm9 · G9 · Cmaj7 · A7
+  const BASS=[[38,0],[38,3],[45,6],[38,8],[41,10],[43,12],[45,14]];
+  function voice(t, notes, dur){
+    for(const n of notes.slice(1)){ tone(musBus,mid(n),t,dur,{type:"sine",vol:.045,a:.008}); tone(musBus,mid(n),t,dur*.6,{type:"triangle",vol:.018,det:7,a:.004}); }
+  }
+  function bassNote(t, n, dur){
+    const o=ctx.createOscillator(), f=ctx.createBiquadFilter(), g=ctx.createGain(); o.type="sawtooth"; o.frequency.value=mid(n);
+    f.type="lowpass"; f.frequency.setValueAtTime(900,t); f.frequency.exponentialRampToValueAtTime(220,t+dur); f.Q.value=6;
+    g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(.16,t+.01); g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+    o.connect(f); f.connect(g); g.connect(musBus); o.start(t); o.stop(t+dur+.02);
+  }
+  function kick(t){ tone(musBus,150,t,.28,{vol:.5,slide:42}); }
+  function snare(t){ noise(musBus,t,.16,{f:1800,type:"bandpass",vol:.22,q:.7}); tone(musBus,210,t,.08,{type:"triangle",vol:.08}); }
+  function hat(t, open){ noise(musBus,t,open?.18:.035,{f:8000,vol:open?.06:.045}); }
+  function schedule(){
+    while(nextT < ctx.currentTime + .25){
+      const bar=Math.floor(step/16)%4, s=step%16, t=nextT + (s%2 ? S16*.18 : 0);   // swing on the off-16ths
+      if(s===0||s===10||(s===7&&bar%2)) kick(t);
+      if(s===4||s===12) snare(t);
+      if(s%2===0 || s===15) hat(t, s===14);
+      const ch=CHORDS[bar];
+      if(s===2||s===6||s===11) voice(t, ch, s===11?S16*5:S16*2.2);
+      for(const [n,at] of BASS) if(at===s) bassNote(t, n-50+ch[0], S16*1.6);
+      if(bar===3 && s===14) tone(musBus,mid(ch[4]+12),t,S16*3,{type:"triangle",vol:.035});
+      nextT += S16; step++;
+    }
+  }
+  function startMusic(){
+    if(!ctx || playing) return; playing=true; step=0; nextT=ctx.currentTime+.08;
+    musBus.gain.cancelScheduledValues(ctx.currentTime); musBus.gain.setTargetAtTime(.42, ctx.currentTime, .6);
+    timer=setInterval(schedule, 60); schedule();
+  }
+  function stopMusic(){
+    if(!ctx || !playing) return; playing=false; musBus.gain.setTargetAtTime(0, ctx.currentTime, .15);
+    clearInterval(timer); timer=null;
+  }
+  // ---- controls ----
+  function setMusic(on){ set.music=on; keep(); init(); on ? startMusic() : stopMusic(); }
+  function setSfx(on){ set.sfx=on; keep(); init(); if(on) play("tick"); }
+  function setVol(v){ set.vol=v; keep(); if(master) master.gain.setTargetAtTime(v, ctx.currentTime, .05); }
+  return {init, play, setMusic, setSfx, setVol, get settings(){ return {...set}; }};
+})();
+
+// controls in the side panel
+(function(){
+  const box=document.createElement("div");
+  box.innerHTML=`<h3>Sound</h3><div class="sound"><label class="chk"><input type="checkbox" id="sMusic"> Menu music</label>
+    <label class="chk"><input type="checkbox" id="sSfx"> Button sounds</label>
+    <label class="vol">Volume <input type="range" id="sVol" min="0" max="1" step="0.05"></label></div>`;
+  const aside=document.querySelector("aside"); aside.insertBefore(box, aside.lastElementChild);
+  const st=Sound.settings; const m=box.querySelector("#sMusic"), f=box.querySelector("#sSfx"), v=box.querySelector("#sVol");
+  m.checked=st.music; f.checked=st.sfx; v.value=st.vol;
+  m.onchange=()=>Sound.setMusic(m.checked); f.onchange=()=>Sound.setSfx(f.checked); v.oninput=()=>Sound.setVol(Number(v.value));
+})();
+
+// browsers only allow sound after the first click or key press
+["pointerdown","keydown"].forEach(ev=>document.addEventListener(ev,()=>Sound.init(),{capture:true}));
+
+// which sound goes with which control
+document.addEventListener("click", e=>{
+  const b=e.target.closest("button"); if(!b || b.disabled) return;
+  if(b.closest("#tabs")) Sound.play("tab");
+  else if(b.classList.contains("tile")||b.classList.contains("wcard")||b.classList.contains("wcat")||b.closest(".pages")) Sound.play("select");
+  else if(b.closest("dialog") && !b.classList.contains("primary")) Sound.play("close");
+  else if(b.classList.contains("primary")) Sound.play("confirm");
+  else Sound.play("click");
+}, true);
+document.addEventListener("change", e=>{ if(e.target.matches("input[type=checkbox],input[type=radio]")) Sound.play("tick"); else if(e.target.matches("select")) Sound.play("click"); }, true);
+document.addEventListener("mouseover", e=>{
+  const t=e.target.closest("button:not(:disabled),.wcard,.tile"); if(!t || t.contains(e.relatedTarget)) return; Sound.play("hover");
+});
+{ const show=HTMLDialogElement.prototype.showModal; HTMLDialogElement.prototype.showModal=function(){ Sound.play("open"); return show.apply(this,arguments); }; }
+{ const st=status; status=function(msg,cls){ if(cls==="err") Sound.play("error"); return st.apply(this,arguments); }; }
+{ const burst=hotdogBurst; hotdogBurst=function(){ Sound.play(S.tab==="Storage"?"place":"success"); if(S.tab==="Storage") setTimeout(()=>Sound.play("success"),140); return burst.apply(this,arguments); }; }
+</script>
+<script>
+"use strict";
+/* ===== Windows app mode: the exe does the file work (works in AppData) ===== */
+(function(){
+  const X = window.H3EXE; if(!X) return;
+  const api = async (ep, path, o={}) => {
+    const r = await fetch(`/api/${ep}?path=${encodeURIComponent(path)}`, {method:o.method||"GET", body:o.body, headers:{"X-Token":X.token}});
+    if(!r.ok){ const t=(await r.text()).trim(); if(r.status===404) throw new DOMException(t,"NotFoundError"); throw new Error(t); }
+    return r;
+  };
+  const join = (a,b) => a.replace(/[\\/]+$/,"") + X.sep + b;
+  const leaf = p => p.split(/[\\/]/).filter(Boolean).pop() || p;
+  const same = async function(o){ return !!o && typeof o.path==="string" && o.path.toLowerCase()===this.path.toLowerCase(); };
+  const granted = async () => "granted";
+  class FH{ constructor(p){ this.kind="file"; this.path=p; this.name=leaf(p); }
+    async getFile(){ return new Blob([await (await api("read",this.path)).arrayBuffer()]); }
+    async createWritable(){ const parts=[], p=this.path; return { write: async d=>{ parts.push(d); }, close: async()=>{ await api("write",p,{method:"POST",body:new Blob(parts)}); } }; }
+  }
+  class DH{ constructor(p){ this.kind="directory"; this.path=p; this.name=leaf(p); }
+    async *entries(){ for(const e of await (await api("list",this.path)).json()) yield [e.name, e.kind==="directory" ? new DH(join(this.path,e.name)) : new FH(join(this.path,e.name))]; }
+    async getDirectoryHandle(n, o={}){ const p=join(this.path,n);
+      if(o.create) await api("mkdir",p,{method:"POST"});
+      else if((await (await api("stat",p)).json()).kind!=="directory") throw new DOMException(n+" is not a folder","TypeMismatchError");
+      return new DH(p); }
+    async getFileHandle(n, o={}){ const p=join(this.path,n);
+      if(!o.create && (await (await api("stat",p)).json()).kind!=="file") throw new DOMException(n+" is not a file","TypeMismatchError");
+      return new FH(p); }
+    async removeEntry(n){ await api("remove",join(this.path,n),{method:"POST"}); }
+  }
+  for(const C of [FH,DH]) Object.assign(C.prototype,{isSameEntry:same, queryPermission:granted, requestPermission:granted});
+
+  // folder chooser: a list of likely folders plus a box for any path
+  const dlg = document.createElement("dialog");
+  dlg.innerHTML = `<b class="t"></b><div class="note s"></div><div class="lst" style="display:flex;flex-direction:column;gap:4px;max-height:260px;overflow:auto;margin:8px 0"></div>
+    <input class="p" style="width:100%" placeholder="Or paste a folder path"><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button class="c">Cancel</button><button class="o primary">Open</button></div>`;
+  document.body.append(dlg);
+  function ask(title, sub, choices, value){
+    return new Promise((res, rej) => {
+      dlg.querySelector(".t").textContent=title; dlg.querySelector(".s").textContent=sub;
+      const lst=dlg.querySelector(".lst"), inp=dlg.querySelector(".p"); lst.innerHTML=""; inp.value=value||"";
+      let done=false; const fin=v=>{ if(done) return; done=true; dlg.close(); v ? res(v) : rej(new DOMException("cancelled","AbortError")); };
+      for(const c of choices){ const b=document.createElement("button"); b.style.textAlign="left"; b.textContent=c.label; b.title=c.path; b.onclick=()=>fin(c.path); lst.append(b); }
+      if(!choices.length) lst.innerHTML='<div class="note">Nothing found automatically. Paste the folder path below.</div>';
+      dlg.querySelector(".c").onclick=()=>fin(null); dlg.querySelector(".o").onclick=()=>fin(inp.value.trim()||null);
+      inp.onkeydown=e=>{ if(e.key==="Enter") fin(inp.value.trim()||null); };
+      dlg.onclose=()=>fin(null); dlg.showModal();
+    });
+  }
+  async function openPath(p){ const r=await (await api("open",p)).json(); return new DH(r.path); }
+  window.showDirectoryPicker = async (opts={}) => {
+    if(opts.id==="h3vr2-backups")
+      return openPath(await ask("Backup folder","Backups go in an H3VR2_SaveBackups folder inside the folder you pick.",[{label:X.backup,path:X.backup}],X.backup));
+    if(opts.id==="h3vr2-restore"){
+      const root=S.backupDir||await openPath(X.backup), store=await root.getDirectoryHandle("H3VR2_SaveBackups",{create:true}), list=[];
+      for await (const [n,h] of store.entries()) if(h.kind==="directory") list.push({label:n,path:h.path});
+      list.sort((a,b)=>b.label.localeCompare(a.label));
+      return openPath(await ask("Restore which backup?","Newest first.",list,""));
+    }
+    return openPath(await ask("Open an H3VR2 save","Pick your SaveData folder (found in AppData), or paste any Profile or SaveData folder.",
+      X.saves.map(p=>({label:p.replace(/^.*[\\/]users[\\/]/,"…\\users\\"),path:p})), X.saves[0]||""));
+  };
+  window.showOpenFilePicker = undefined;
+
+  // start: backups in Documents\My Games\H3VR2_SaveBackups, then open the save that was found
+  const ping = () => fetch("/api/ping",{headers:{"X-Token":X.token}}).catch(()=>{});
+  ping(); setInterval(ping, 30000);
+  document.title = "H3VR2 Save Editor";
+  const dz=document.getElementById("drop"); if(dz) dz.innerHTML='Your save opens by itself.<br><span class="info">Use <b>Open folder…</b> for a different profile.</span>';
+  (async () => {
+    try{ S.backupDir = await openPath(X.backup); $("#backupInfo").textContent = "Backups go to " + join(X.backup,"H3VR2_SaveBackups"); }catch(e){}
+    if(X.saves.length){ try{ await openDir(await openPath(X.saves[0])); }catch(e){ fail(e); } }
+    else status("No H3VR2 save was found in AppData. Click Open folder… and paste the path of your SaveData folder.","warn");
+  })();
+})();
+</script>
+</body>
+</html>

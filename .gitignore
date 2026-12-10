@@ -1,0 +1,7 @@
+dist/
+node_modules/
+desktop/page.html
+lite/page.html
+launcher/app.zip
+*.exe
+*.zip

@@ -1,0 +1,67 @@
+# H3VR2 Save Editor (themed desktop edition)
+
+A Windows save editor for the single-player game **H3VR2**, with an H3VR2-style facility theme,
+a built-in item wiki and a storage grid like the game's.
+
+> Not affiliated with or endorsed by RUST LTD. Single-player saves only. No game art is included:
+> item pictures load live from the [H3VR2 Wiki](https://wiki.h3vr2.com) when you're online.
+
+Based on the MIT-licensed [h3vr2-save-editor by boybopper11](https://github.com/boybopper11/h3vr2-save-editor):
+the save rules, safety checks and item catalog come from that project, ported to JavaScript.
+
+## Download
+
+Get **H3VR2-Save-Editor-single.zip** from the [Releases](../../releases) page, extract it and run
+`H3VR2 Save Editor.exe`. The first launch unpacks the app to `%LOCALAPPDATA%\H3VR2SaveEditor`
+(a few seconds); later launches open right away. Windows may warn that the app isn't signed:
+click **More info → Run anyway**.
+
+## What it edits
+
+| Tab | What you can change |
+|---|---|
+| Economy | Money, meat, metal, mustard (warns above your base's capacity) |
+| Progress | XP and level |
+| Spawner | VendO unlocks, as a searchable folder tree |
+| Base & Levels | Base upgrades, level unlocks, merchants, loadouts, Canned Meat |
+| Storage | The game's storage grid; place any storable item where you click, paying with money, VendO resources, or free |
+| Worn gear / Cosmetics | Head, face, chest, belt, backpack, ears; gloves and outfit |
+| Store stock | Item and price of every shop box |
+| Scans | WienRpedia scans, with Mark all scanned |
+| Wiki | All 751 items by category, with wiki pictures, details and quick actions |
+| All files | Every raw value in the save |
+
+## Safety
+
+- Every save first copies the whole profile to `Documents\My Games\H3VR2_SaveBackups`;
+  **Restore backup…** puts one back.
+- Saving is refused during a facility run, for a save that has never done a run, and if the game
+  changed the files after you opened them. Written files are read back and checked.
+- Only the files you edit are rewritten, and numbers keep the exact text the game wrote.
+- **Experimental:** only capsules are confirmed to load when added to storage. Guns, magazines,
+  gear and bags are added empty (no magazine, no contents). Test one item before adding many.
+
+## Builds
+
+| File | What it is |
+|---|---|
+| `H3VR2 Save Editor.exe` (single file, ~160 MB) | The desktop app (Electron) packed in a launcher |
+| `H3VR2 Save Editor Lite.exe` (~6 MB) | Same editor in an Edge/Chrome app window |
+| `H3VR2 Save Editor.html` | Browser version for Edge/Chrome. Browsers can't open AppData, so copy your Profile folder to Documents first |
+
+## Building from source
+
+Needs Python 3, Go 1.22+, Node 20+ and `zip` (Linux, macOS or WSL work). Run `./build.sh`; everything
+lands in `dist/`.
+
+- `web/template.html` – the editor (UI, save model, Wiki and storage grid), one self-contained page
+- `web/catalog/` – item catalog from the original project
+- `desktop/` – Electron app: `main.js` (window), `server.js` (local file service limited to folders you open)
+- `launcher/` – single-file launcher that unpacks and starts the desktop app
+- `lite/` – small Go exe with the same file service, using an Edge/Chrome app window
+- `tools/` – page build and exe icon/version scripts
+
+## License
+
+MIT – see [LICENSE](LICENSE) (original copyright notice kept). Electron and Chromium licenses ship
+with the desktop app.
