@@ -1,4 +1,4 @@
-# H3VR2 Save Editor (themed desktop edition)
+# H3VR2 Save Editor (PCVR · Venture edition)
 
 A Windows save editor for the single-player game **H3VR2**, with an H3VR2-style facility theme,
 a built-in item wiki and a storage grid like the game's.
@@ -11,7 +11,13 @@ the save rules, safety checks and item catalog come from that project, ported to
 
 ## Download
 
-Get **H3VR2-Save-Editor-single.zip** from the [Releases](../../releases) page, extract it and run
+| What | Link |
+|---|---|
+| **The app** (Windows exe) | [Releases](../../releases): get **H3VR2-Save-Editor-single.zip** |
+| **Source code** (zip of everything in this repository) | [Download source code](https://github.com/buizness/h3vr2-save-editor-pcvr-only-venture/archive/refs/heads/main.zip) |
+| Fork it | Click **Fork** at the top right of this page to make your own copy |
+
+Extract **H3VR2-Save-Editor-single.zip** and run
 `H3VR2 Save Editor.exe`. The first launch unpacks the app to `%LOCALAPPDATA%\H3VR2SaveEditor`
 (a few seconds); later launches open right away. Windows may warn that the app isn't signed:
 click **More info → Run anyway**.
