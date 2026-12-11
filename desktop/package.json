@@ -1,7 +1,7 @@
 {
   "name": "h3vr2-save-editor",
   "productName": "H3VR2 Save Editor",
-  "version": "2.3.0",
+  "version": "2.4.0",
   "main": "main.js",
   "license": "MIT",
   "devDependencies": { "electron": "45.7.0", "resedit": "^2.0.0" }

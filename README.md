@@ -30,6 +30,7 @@ click **More info → Run anyway**.
 | Progress | XP and level |
 | Spawner | VendO unlocks, as a searchable folder tree |
 | Base & Levels | Base upgrades, level unlocks, merchants, loadouts, Canned Meat |
+| Meatmas | The hub's Meatmas tree: see what's on it, hang squornaments, lights and toppers where you click, or deck it out in one go |
 | Storage | The game's storage grid; place any storable item where you click, paying with money, VendO resources, or free |
 | Worn gear / Cosmetics | Head, face, chest, belt, backpack, ears; gloves and outfit |
 | Store stock | Item and price of every shop box |
