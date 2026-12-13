@@ -1,8 +1,16 @@
 {
   "name": "h3vr2-save-editor",
   "productName": "H3VR2 Save Editor",
-  "version": "2.4.0",
+  "version": "2.5.0",
   "main": "main.js",
   "license": "MIT",
-  "devDependencies": { "electron": "45.7.0", "resedit": "^2.0.0" }
+  "devDependencies": {
+    "electron": "45.7.0",
+    "resedit": "^2.0.0"
+  },
+  "dependencies": {
+    "lzma": "2.3.2",
+    "texture2ddecoder-wasm": "1.2.6",
+    "@gpu-tex-enc/astc": "4.7.1"
+  }
 }

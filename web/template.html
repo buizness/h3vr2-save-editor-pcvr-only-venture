@@ -144,6 +144,38 @@
   .sound .vol{display:flex;align-items:center;gap:8px;color:var(--muted)}
   .sound input[type=range]{flex:1;accent-color:var(--mus);padding:0;border:0;background:none}
 
+
+  /* ---------- textures ---------- */
+  .txtop{background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:12px 14px;margin-bottom:10px}
+  .txinfo{font-size:14px} .txinfo .ok{color:var(--ok)}
+  .txprog{margin:0 0 10px;background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:8px 12px;font:12.5px var(--mono)}
+  .txprog div{height:8px;background:#0c0b09;border-radius:4px;margin-top:6px;overflow:hidden} .txprog i{display:block;height:100%;width:5%;background:var(--hazard);transition:width .3s}
+  .txbody{display:grid;grid-template-columns:280px minmax(0,1fr);gap:14px;align-items:start}
+  .txleft{background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:10px;display:flex;flex-direction:column;position:sticky;top:0;max-height:calc(100vh - 260px)}
+  .txleft input[type=search]{width:100%}
+  .txlist{overflow:auto;flex:1;margin-top:4px}
+  .txrow{display:flex;justify-content:space-between;gap:8px;width:100%;text-align:left;text-transform:none;letter-spacing:0;font:500 13.5px Barlow,sans-serif;border:0;border-left:3px solid transparent;background:none;padding:6px 8px;border-radius:0;margin:0}
+  .txrow:active:not(:disabled){transform:none;margin:0}
+  .txrow small{font:11px var(--mono);color:var(--muted);white-space:nowrap}
+  .txrow.on{border-left-color:var(--mus);background:rgba(242,183,5,.1);color:var(--mus2)}
+  .txhead{display:flex;align-items:baseline;gap:12px;margin-bottom:10px} .txhead h2{margin:0;font:700 22px var(--head)}
+  .txgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+  .txcard{background:var(--panel);border:1px solid var(--line);border-radius:4px;overflow:hidden;display:flex;flex-direction:column}
+  .txcard.mod{border-color:var(--mus)}
+  .txpic{position:relative;aspect-ratio:1;background:repeating-conic-gradient(#1b1915 0 25%,#232019 0 50%) 0 0/20px 20px;display:grid;place-items:center}
+  .txpic img{width:100%;height:100%;object-fit:contain}
+  .txnoimg{color:var(--muted);font-size:12px}
+  .txbadge{position:absolute;left:6px;top:6px;background:var(--mus);color:#151310;font:700 10.5px var(--mono);padding:2px 6px;border-radius:2px}
+  .txmeta{display:flex;flex-direction:column;gap:2px;padding:8px 10px}
+  .txmeta small{color:var(--muted);font-size:12px}
+  .txcard .bar{padding:0 10px 10px;gap:6px}
+  a.btnlink{font:600 12px var(--head);letter-spacing:.04em;text-transform:uppercase;color:var(--text);border:1px solid var(--line2);border-radius:3px;padding:8px 10px;text-decoration:none}
+  a.btnlink:hover{border-color:var(--mus);color:var(--mus2)}
+  .txdlg .txcmp{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
+  .txdlg figure{margin:0;text-align:center} .txdlg figure img{width:100%;aspect-ratio:1;object-fit:contain;background:#1b1915;border:1px solid var(--line)}
+  .txdlg figcaption{font:12px var(--mono);color:var(--muted);margin-top:4px}
+  .txf{display:flex;flex-direction:column;gap:4px;margin-top:8px;font-size:13px;color:var(--muted)} .txf input{width:100%}
+  @container (max-width:999.98px){.txbody{grid-template-columns:minmax(0,1fr)}.txleft{position:static;max-height:300px}}
   /* ---------- meatmas ---------- */
   .mmwrap{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:16px;align-items:start}
   .mmleft{min-width:0}
@@ -690,15 +722,16 @@ function renderInfo(){
 }
 
 /* ---------- tabs ---------- */
-const TABS = ["Economy","Progress","Spawner","Base & Levels","Storage","Meatmas","Worn gear","Cosmetics","Store stock","Scans","Wiki","All files"];
+const TABS = ["Economy","Progress","Spawner","Base & Levels","Storage","Meatmas","Textures","Worn gear","Cosmetics","Store stock","Scans","Wiki","All files"];
 function renderAll(){ renderInfo(); renderProfiles(); renderTabs(); renderView(); }
 function renderTabs(){
   const t=$("#tabs"); t.innerHTML="";
-  for(const name of TABS) t.append(el("button",{class:S.tab===name?"on":"", disabled:!S.cur&&name!=="Wiki", onclick:()=>{S.tab=name; renderTabs(); renderView();}}, name));
+  for(const name of TABS) t.append(el("button",{class:S.tab===name?"on":"", disabled:!S.cur&&name!=="Wiki"&&name!=="Textures", onclick:()=>{S.tab=name; renderTabs(); renderView();}}, name));
 }
 function renderView(){
   const v=$("#view"); v.innerHTML=""; v.append=(...k)=>Element.prototype.append.apply(v,k.filter(x=>x!=null));
   if(!S.cur && S.tab==="Wiki"){ tabWiki(v,null); return; }
+  if(S.tab==="Textures"){ tabTextures(v); return; }
   if(!S.cur){ v.append(scene()); v.append(el("div",{class:"empty"},
     el("p",{},"Open your save folder to start. It's usually at:"),
     el("p",{class:"id"},"C:\\Users\\<you>\\AppData\\Local\\Venture\\data\\users\\<id>\\com.rustltd.h3vr2\\external-data\\files\\SaveData"),
@@ -1169,6 +1202,116 @@ function tabMeatmas(v, p){
   v.append(el("div",{class:"mmwrap"},left,right));
 }
 document.addEventListener("keydown",e=>{ if(S.tab==="Meatmas"&&S.mm&&S.mm.sel!=null&&(e.key==="Delete"||e.key==="Backspace")&&!/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName||"")){ const p=S.cur,f=p&&meatmasFile(p); if(!f) return; try{ writeOrns(p,f,L=>L.splice(S.mm.sel,1)); S.mm.sel=null; renderView(); }catch(er){ fail(er); } } });
+
+
+/* Textures: swap the game's textures for your own pictures (desktop app only) */
+const TX = { st:null, bundles:null, sel:null, list:null, q:"", items:true, poll:null };
+async function txApi(ep, opts={}){
+  const X=window.H3EXE; const r=await fetch("/api/tex/"+ep,{method:opts.body!=null?"POST":"GET",body:opts.body,headers:{"X-Token":X.token,...(opts.json?{"Content-Type":"application/json"}:{})}});
+  if(!r.ok) throw new Error((await r.text()).trim()||("HTTP "+r.status));
+  return opts.raw ? r : r.json();
+}
+const txImg = (bundle,pid,w,mod) => `/api/tex/preview?bundle=${encodeURIComponent(bundle)}&pid=${encodeURIComponent(pid)}&w=${w}${mod?"&mod=1":""}&t=${window.H3EXE.token}`;
+const txKind = n => /_BC$|_Albedo$|_Base/i.test(n)?["Color","Change this one to recolor or reskin"] : /_N$|Normal/i.test(n)?["Bumps (normal map)","Surface detail; usually leave alone"] : /_ORM$|_MRA|_Mask/i.test(n)?["Shine and metal map","Controls metal and shine; usually leave alone"] : ["Picture",""];
+function txBundleLabel(name){ const id="extref://footlong.base/"+name.replace(/^footlong\.base_/,""); const it=Cat.byId.get(id); return it ? it.name : name.replace(/^footlong\.base_/,"").replace(/_/g," "); }
+function txWatch(onDone){
+  clearInterval(TX.poll);
+  const bar=document.getElementById("txprog"); if(bar) bar.hidden=false;
+  TX.poll=setInterval(async()=>{
+    let j; try{ j=await txApi("job"); }catch(e){ return; }
+    const b=document.getElementById("txprog"); if(!j||!b){ return; }
+    b.querySelector("span").textContent=j.msg; b.querySelector("i").style.width=(j.total?Math.round(100*j.done/j.total):5)+"%";
+    if(j.finished){ clearInterval(TX.poll); TX.poll=null; b.hidden=true;
+      if(j.error){ fail(new Error(j.error)); } else onDone?.(j.result); }
+  },500);
+}
+async function tabTextures(v){
+  const X=window.H3EXE;
+  if(!X || !X.tex){ v.append(el("div",{class:"empty"},el("p",{},"Texture mods"),el("p",{},"Swapping the game's textures needs the desktop app (the single H3VR2 Save Editor.exe). The browser and Lite versions can't change game files."))); return; }
+  const top=el("div",{class:"panel txtop"}), body=el("div",{class:"txbody"});
+  const prog=el("div",{class:"txprog",id:"txprog",hidden:true},el("span",{},"Working…"),el("div",{},el("i",{})));
+  v.append(top,prog,body);
+  let st; try{ st=TX.st=await txApi("status"); }catch(e){ return v.append(el("div",{class:"warn"},e.message)); }
+  if(!st.found){ top.append(el("div",{class:"warn"},"H3VR2 wasn't found in Venture on this PC (AppData\\Local\\Venture\\games\\com.rustltd.h3vr2).")); return; }
+  const gb=(st.size/1073741824).toFixed(2);
+  top.append(el("div",{class:"txinfo"},el("b",{},"H3VR2 "+(st.version||st.code)),` · game content ${gb} GB · `,el("span",{class:st.installedTextures?"ok":""},`${st.installedTextures} texture${st.installedTextures===1?"":"s"} replaced`)),
+    el("div",{class:"bar",style:"margin:8px 0 0"},
+      el("button",{class:st.catalog?"":"primary",onclick:()=>{ txApi("scan",{body:""}).then(()=>{ status("Reading the game's textures…"); txWatch(r=>{ status(`Found ${fmt(r.textures)} textures in ${fmt(r.bundles)} game files.`,"ok"); TX.bundles=null; renderView(); }); }).catch(fail); }},st.catalog?"Rescan game":"Scan game textures"),
+      el("button",{disabled:!st.catalog,onclick:()=>txImport()},"Import .h3 pack…"),
+      el("button",{disabled:!st.installedTextures,onclick:()=>txExport()},"Export my textures as .h3…"),
+      el("button",{disabled:!st.installedTextures,onclick:()=>{ if(!confirm("Put every original texture back into the game?")) return; txApi("uninstall",{body:JSON.stringify({all:true}),json:true}).then(()=>txWatch(r=>{ status(`Restored the original textures (${r.restored} game file${r.restored===1?"":"s"}).`,"ok"); TX.list=null; renderView(); })).catch(fail); }},"Uninstall all")),
+    el("div",{class:"note"},"Close H3VR2 and Venture before installing. Changes go straight into the game's files; the originals are backed up and Uninstall puts them back. A game update replaces the content file, so reinstall your packs after updating."));
+  if(st.job && !st.job.finished) txWatch(()=>renderView());
+  if(!st.catalog){ body.append(el("div",{class:"empty"},el("p",{},"Scan the game first"),el("p",{},"The editor reads the game's content file once (about a minute) to list every texture. Nothing is changed."))); return; }
+  if(!TX.bundles){ try{ TX.bundles=await txApi("bundles"); }catch(e){ return body.append(el("div",{class:"warn"},e.message)); } }
+  const left=el("div",{class:"txleft"}), right=el("div",{class:"txright"}); body.append(left,right);
+  const q=el("input",{type:"search",placeholder:"Search guns, items, levels…",value:TX.q}), only=el("input",{type:"checkbox",checked:TX.items});
+  const listBox=el("div",{class:"txlist"});
+  const drawList=()=>{ listBox.innerHTML=""; const t=TX.q.toLowerCase();
+    const rows=TX.bundles.filter(b=>(!TX.items||Cat.byId.has("extref://footlong.base/"+b.name.replace(/^footlong\.base_/,"")))&&(!t||b.name.toLowerCase().includes(t)||txBundleLabel(b.name).toLowerCase().includes(t)))
+      .sort((a,b)=>(b.modified-a.modified)||txBundleLabel(a.name).localeCompare(txBundleLabel(b.name)));
+    rows.slice(0,600).forEach(b=>listBox.append(el("button",{class:"txrow"+(TX.sel===b.name?" on":""),onclick:()=>{TX.sel=b.name;TX.list=null;renderView();}},el("span",{},txBundleLabel(b.name)),el("small",{},b.modified?`${b.modified} changed · `:"",`${b.count}`))));
+    if(!rows.length) listBox.append(el("div",{class:"note"},"Nothing matches."));
+  };
+  q.oninput=()=>{TX.q=q.value;drawList();}; only.onchange=()=>{TX.items=only.checked;drawList();};
+  left.append(q,el("label",{class:"chk",style:"margin:6px 0"},only,"Only items (guns, gear…)"),listBox); drawList();
+  if(!TX.sel){ right.append(el("div",{class:"empty"},el("p",{},"Pick an item"),el("p",{},"Choose a gun or item on the left to see its textures."))); return; }
+  if(!TX.list){ try{ TX.list=await txApi("list?bundle="+encodeURIComponent(TX.sel)); }catch(e){ return right.append(el("div",{class:"warn"},e.message)); } }
+  right.append(el("div",{class:"txhead"},el("h2",{},txBundleLabel(TX.sel)),el("span",{class:"id"},TX.sel)));
+  const grid=el("div",{class:"txgrid"});
+  const order=t=>{ const k=txKind(t.name)[0]; return k==="Color"?0:k==="Picture"?1:2; };
+  for(const t of [...TX.list].sort((a,b)=>order(a)-order(b)||a.name.localeCompare(b.name))){
+    const [kind,hint]=txKind(t.name);
+    const img=el("img",{loading:"lazy",alt:t.name,src:txImg(TX.sel,t.pid,256,t.modified)}); img.onerror=()=>img.replaceWith(el("div",{class:"txnoimg"},"No preview"));
+    const file=el("input",{type:"file",accept:"image/png,image/jpeg",hidden:true});
+    file.onchange=async()=>{ const f=file.files[0]; if(!f) return; txReplace(t,f); file.value=""; };
+    grid.append(el("div",{class:"txcard"+(t.modified?" mod":"")},
+      el("div",{class:"txpic"},img, t.modified?el("span",{class:"txbadge"},"Changed"+(t.pack?" · "+t.pack:"")):null),
+      el("div",{class:"txmeta"},el("b",{},kind),el("span",{class:"id"},t.name),el("small",{},`${t.w}×${t.h} · ${({1:"Alpha8",3:"RGB24",4:"RGBA32",48:"ASTC 4x4",49:"ASTC 5x5",50:"ASTC 6x6",51:"ASTC 8x8",52:"ASTC 10x10",53:"ASTC 12x12"})[t.fmt]||("format "+t.fmt)}`),hint?el("small",{class:"note",style:"margin:2px 0 0"},hint):null),
+      el("div",{class:"bar",style:"margin:0"},
+        t.replaceable?el("button",{class:"primary",onclick:()=>file.click()},"Replace…"):el("span",{class:"note",style:"margin:0"},"Can't be replaced yet"),
+        el("a",{class:"btnlink",href:`/api/tex/png?bundle=${encodeURIComponent(TX.sel)}&pid=${t.pid}&t=${X.token}`,download:t.name+".png"},"Save original"),
+        t.modified?el("button",{onclick:()=>{ txApi("uninstall",{body:JSON.stringify({items:[{bundle:TX.sel,pid:t.pid}]}),json:true}).then(()=>txWatch(()=>{ status(`${t.name} is back to the original.`,"ok"); TX.list=null; TX.bundles=null; renderView(); })).catch(fail); }},"Restore"):null),
+      file));
+  }
+  right.append(grid, el("div",{class:"note"},"Tip: click Save original, paint over it in any image editor, then Replace with your version so everything lines up on the model. Pictures are resized to the texture's size."));
+}
+async function txReplace(t, f){
+  const url=URL.createObjectURL(f), bundle=TX.sel;
+  const dlg=document.createElement("dialog"); dlg.className="txdlg";
+  dlg.innerHTML=`<b>Replace ${t.name}?</b><div class="txcmp"><figure><img src="${txImg(bundle,t.pid,256,false)}"><figcaption>Now</figcaption></figure><figure><img id="txnew"><figcaption>Yours</figcaption></figure></div>
+    <p class="note">Encoding takes a moment, then the game file is updated (the original is backed up). Close H3VR2 first.</p><div class="bar" style="justify-content:flex-end;margin:0"><button class="c">Cancel</button><button class="o primary">Install into game</button></div>`;
+  document.body.append(dlg); dlg.querySelector("#txnew").src=url; dlg.showModal();
+  dlg.querySelector(".c").onclick=()=>{ dlg.close(); dlg.remove(); URL.revokeObjectURL(url); };
+  dlg.querySelector(".o").onclick=async()=>{ dlg.close(); dlg.remove();
+    const b64=await new Promise(res=>{ const r=new FileReader(); r.onload=()=>res(String(r.result).split(",")[1]); r.readAsDataURL(f); }); URL.revokeObjectURL(url);
+    try{ await txApi("apply",{body:JSON.stringify({items:[{bundle,pid:t.pid,png:b64}]}),json:true}); status(`Installing ${t.name}…`);
+      txWatch(()=>{ status(`${t.name} is replaced in the game. Start H3VR2 to see it.`,"ok"); hotdogBurst(); TX.list=null; TX.bundles=null; renderView(); }); }catch(e){ fail(e); } };
+}
+function txImport(){
+  const inp=el("input",{type:"file",accept:".h3",hidden:true}); document.body.append(inp);
+  inp.onchange=async()=>{ const f=inp.files[0]; inp.remove(); if(!f) return;
+    try{ const pk=await txApi("readpack",{body:await f.arrayBuffer()});
+      const msg=`Install the texture pack "${pk.name}"${pk.author?" by "+pk.author:""}?\n\n${pk.description?pk.description+"\n\n":""}It replaces ${pk.items.length} texture${pk.items.length===1?"":"s"}${pk.missing.length?`; ${pk.missing.length} more aren't in this version of the game and will be skipped`:""}.\nClose H3VR2 first. The originals are backed up.`;
+      if(!pk.items.length) return status("Nothing in that pack matches this version of the game.","warn");
+      if(!confirm(msg)) return;
+      await txApi("applypack",{body:JSON.stringify({id:pk.id}),json:true}); status(`Installing "${pk.name}"…`);
+      txWatch(r=>{ status(`Installed "${pk.name}": ${r.installed} textures.`,"ok"); hotdogBurst(); TX.list=null; TX.bundles=null; renderView(); });
+    }catch(e){ fail(e); } };
+  inp.click();
+}
+function txExport(){
+  const dlg=document.createElement("dialog"); dlg.className="txdlg";
+  dlg.innerHTML=`<b>Export your textures as an .h3 pack</b><p class="note">Packs every texture you've replaced into one file you can share. Others open it with Import .h3 pack.</p>
+    <label class="txf">Pack name<input id="pn" value="My texture pack"></label><label class="txf">Made by<input id="pa"></label><label class="txf">Description<input id="pd"></label>
+    <div class="bar" style="justify-content:flex-end;margin:10px 0 0"><button class="c">Cancel</button><button class="o primary">Export</button></div>`;
+  document.body.append(dlg); dlg.showModal();
+  dlg.querySelector(".c").onclick=()=>{ dlg.close(); dlg.remove(); };
+  dlg.querySelector(".o").onclick=async()=>{ const meta={name:dlg.querySelector("#pn").value.trim()||"My texture pack",author:dlg.querySelector("#pa").value.trim(),description:dlg.querySelector("#pd").value.trim()}; dlg.close(); dlg.remove();
+    try{ const r=await txApi("export",{body:JSON.stringify(meta),json:true,raw:true}); const blob=await r.blob();
+      const a=el("a",{href:URL.createObjectURL(blob),download:meta.name.replace(/[^\w .-]/g,"").trim().replace(/\s+/g," ")+".h3"}); document.body.append(a); a.click(); a.remove();
+      status(`Exported "${meta.name}". Choose where to save it.`,"ok"); }catch(e){ fail(e); } };
+}
 
 /* Worn gear & cosmetics */
 function slotRow(slot, current, onPick, {allowNone=false, locked=null}={}){

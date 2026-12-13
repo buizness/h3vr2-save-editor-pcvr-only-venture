@@ -15,7 +15,7 @@ function findSaves(localAppData) {
     .filter(p => { try { return fs.statSync(p).isDirectory(); } catch (e) { return false; } });
 }
 
-function start({ page, localAppData, documents }) {
+function start({ page, localAppData, documents, tex = null }) {
   const token = crypto.randomBytes(24).toString("hex");
   const backup = path.join(documents, "My Games"); // the page keeps backups in H3VR2_SaveBackups inside it
   fs.mkdirSync(path.join(backup, "H3VR2_SaveBackups"), { recursive: true });
@@ -34,17 +34,22 @@ function start({ page, localAppData, documents }) {
   };
 
   let addr = "";
+  const packs = new Map();
+  const needTex = () => { if (!tex) throw Object.assign(new Error("Texture mods need the desktop app."), { code: 400 }); return tex; };
+  const bodyOf = async req => { const chunks = []; let n = 0; for await (const c of req) { n += c.length; if (n > 256 * 1024 * 1024) throw Object.assign(new Error("too large"), { code: 400 }); chunks.push(c); } return Buffer.concat(chunks); };
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, "http://x");
     const send = (code, body, type = "text/plain; charset=utf-8") => { res.writeHead(code, { "Content-Type": type, "Cache-Control": "no-store" }); res.end(body); };
+    const json = v => send(200, JSON.stringify(v), "application/json");
     try {
       if (req.headers.host !== addr) return send(403, "forbidden");
       if (url.pathname === "/") {
-        const boot = JSON.stringify({ token, saves: findSaves(localAppData), backup, sep: path.sep }).replace(/</g, "\\u003c");
+        const boot = JSON.stringify({ token, saves: findSaves(localAppData), backup, sep: path.sep, tex: !!tex }).replace(/</g, "\\u003c");
         return send(200, page.replace("/*H3EXE*/null", boot), "text/html; charset=utf-8");
       }
       if (!url.pathname.startsWith("/api/")) return send(404, "not found");
-      if (req.headers["x-token"] !== token) return send(403, "forbidden");
+      const imgGet = req.method === "GET" && /^\/api\/tex\/(preview|png)$/.test(url.pathname);   // <img> can't send headers
+      if (req.headers["x-token"] !== token && !(imgGet && url.searchParams.get("t") === token)) return send(403, "forbidden");
       const ep = url.pathname.slice(5), arg = url.searchParams.get("path") || "";
       const post = () => { if (req.method !== "POST") throw Object.assign(new Error("POST only"), { code: 400 }); };
       switch (ep) {
@@ -73,6 +78,29 @@ function start({ page, localAppData, documents }) {
           return send(200, "");
         }
         case "mkdir": await fsp.mkdir(inside(arg), { recursive: true }); return send(200, "");
+        case "tex/status": return json(tex ? tex.status() : { found: false, unavailable: true });
+        case "tex/scan": post(); return json(needTex().scan());
+        case "tex/job": return json(needTex().jobInfo());
+        case "tex/bundles": { const c = await needTex().loadCatalog(); if (!c) return json(null);
+          const inst = new Map(); for (const i of tex.installed()) inst.set(i.bundle, (inst.get(i.bundle) || 0) + 1);
+          return json(c.bundles.map(b => ({ name: b.name, count: b.tex.length, modified: inst.get(b.name) || 0 }))); }
+        case "tex/list": { await needTex().loadCatalog(); const b = tex.catalog?.bundles.find(x => x.name === url.searchParams.get("bundle")); if (!b) throw new Error("unknown bundle");
+          const inst = new Map(tex.installed().filter(i => i.bundle === b.name).map(i => [i.pid, i]));
+          return json(b.tex.map(t => ({ pid: t.pid, name: t.name, w: t.w, h: t.h, fmt: t.fmt, mips: t.mips, replaceable: tex.replaceable(t), modified: !!inst.get(t.pid), pack: inst.get(t.pid)?.pack || null }))); }
+        case "tex/preview": { const q = url.searchParams; const png = await needTex().preview(q.get("bundle"), q.get("pid"), Math.min(1024, Number(q.get("w")) || 256), q.get("mod") === "1"); return send(200, png, "image/png"); }
+        case "tex/png": { const q = url.searchParams; await needTex().loadCatalog(); const { t } = tex.find(q.get("bundle"), q.get("pid")); const png = await tex.preview(q.get("bundle"), q.get("pid"), t.w, false);
+          res.writeHead(200, { "Content-Type": "image/png", "Content-Disposition": `attachment; filename="${t.name.replace(/[^\w.-]/g, "_")}.png"`, "Cache-Control": "no-store" }); return res.end(png); }
+        case "tex/installed": return json(needTex().installed());
+        case "tex/apply": { post(); const body = JSON.parse((await bodyOf(req)).toString("utf8"));
+          return json(needTex().apply(body.items.map(i => ({ bundle: i.bundle, pid: String(i.pid), png: Buffer.from(i.png, "base64"), pack: i.pack || null })))); }
+        case "tex/uninstall": { post(); const body = JSON.parse((await bodyOf(req)).toString("utf8")); return json(needTex().uninstall(body.all ? "all" : body.items)); }
+        case "tex/export": { post(); const body = JSON.parse((await bodyOf(req)).toString("utf8")); const buf = await needTex().exportPack(body, body.items || null);
+          res.writeHead(200, { "Content-Type": "application/octet-stream", "Cache-Control": "no-store" }); return res.end(buf); }
+        case "tex/readpack": { post(); await needTex().loadCatalog(); if (!tex.catalog) throw new Error("Scan the game first.");
+          const pk = tex.readPack(await bodyOf(req)); const id = crypto.randomBytes(8).toString("hex"); packs.set(id, pk);
+          return json({ id, name: pk.name, author: pk.author, description: pk.description, items: pk.items.map(i => ({ bundle: i.bundle, pid: i.pid, texture: i.texture })), missing: pk.missing }); }
+        case "tex/applypack": { post(); const body = JSON.parse((await bodyOf(req)).toString("utf8")); const pk = packs.get(body.id); if (!pk) throw new Error("Open the pack again.");
+          packs.delete(body.id); return json(needTex().apply(pk.items)); }
         case "remove": {
           post(); const p = inside(arg); const st = await fsp.stat(p);
           if (st.isDirectory()) throw Object.assign(new Error("only files can be removed"), { code: 400 });

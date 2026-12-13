@@ -32,6 +32,7 @@ click **More info → Run anyway**.
 | Base & Levels | Base upgrades, level unlocks, merchants, loadouts, Canned Meat |
 | Meatmas | The hub's Meatmas tree: see what's on it, hang squornaments, lights and toppers where you click, or deck it out in one go |
 | Storage | The game's storage grid; place any storable item where you click, paying with money, VendO resources, or free |
+| Textures | Desktop app only: browse the game's textures, replace any with your own picture, share them as `.h3` packs; originals are backed up and Uninstall puts them back |
 | Worn gear / Cosmetics | Head, face, chest, belt, backpack, ears; gloves and outfit |
 | Store stock | Item and price of every shop box |
 | Scans | WienRpedia scans, with Mark all scanned |
@@ -47,6 +48,19 @@ click **More info → Run anyway**.
 - Only the files you edit are rewritten, and numbers keep the exact text the game wrote.
 - **Experimental:** only capsules are confirmed to load when added to storage. Guns, magazines,
   gear and bags are added empty (no magazine, no contents). Test one item before adding many.
+
+## Texture mods (`.h3` packs)
+
+The Textures tab reads H3VR2's content file in Venture (`footlong.base.hdog`), lists every texture, and swaps in your own
+pictures. A swapped texture keeps its original format (ASTC), size and mip levels; the edited bundle is re-packed with LZMA,
+padded and written back in its original spot, so nothing else in the file moves. Originals are backed up to
+`%LOCALAPPDATA%\H3VR2SaveEditor\textures` and **Uninstall** restores them byte-for-byte. The paid preorder content
+(`footlong.preorder_meta.hdog`) is never read or changed, and packs can't add or unlock items.
+
+An `.h3` pack is gzip-compressed JSON: `{"format":"h3vr2-mod","version":1,"game":"footlong.base","name","author","description",
+"textures":[{"bundle","texture","pid","width","height","png"}]}` with the PNGs base64-encoded.
+
+Texture encoding uses ARM's astcenc (Apache-2.0); previews use texture2ddecoder-wasm (MIT); LZMA uses LZMA-JS (MIT).
 
 ## Builds
 

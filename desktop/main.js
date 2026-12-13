@@ -1,7 +1,7 @@
 // H3VR2 Save Editor: a desktop window around the editor page. The page does the editing;
 // server.js reads and writes the save folders (AppData included) on its behalf.
 "use strict";
-const { app, BrowserWindow, Menu, shell, dialog } = require("electron");
+const { app, BrowserWindow, Menu, shell, dialog, nativeImage } = require("electron");
 const fs = require("fs");
 const path = require("path");
 const { start } = require("./server");
@@ -10,6 +10,12 @@ if (!app.requestSingleInstanceLock()) { app.quit(); return; }
 let win = null;
 app.on("second-instance", () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
 
+function makeTex() {
+  try {
+    const { TexEngine } = require("./texengine");
+    return new TexEngine({ localAppData: process.env.LOCALAPPDATA || path.join(app.getPath("home"), "AppData", "Local"), nativeImage, astcencDir: path.join(__dirname, "astcenc"), log: m => console.log("[tex]", m) });
+  } catch (e) { console.log("texture engine unavailable:", e.message); return null; }
+}
 app.whenReady().then(async () => {
   Menu.setApplicationMenu(null);
   let srv;
@@ -18,6 +24,7 @@ app.whenReady().then(async () => {
       page: fs.readFileSync(path.join(__dirname, "page.html"), "utf8"),
       localAppData: process.env.LOCALAPPDATA || path.join(app.getPath("home"), "AppData", "Local"),
       documents: app.getPath("documents"),
+      tex: makeTex(),
     });
   } catch (e) {
     dialog.showErrorBox("H3VR2 Save Editor", "Couldn't start: " + e.message);
