@@ -83,7 +83,8 @@ function start({ page, localAppData, documents, tex = null }) {
         case "tex/job": return json(needTex().jobInfo());
         case "tex/bundles": { const c = await needTex().loadCatalog(); if (!c) return json(null);
           const inst = new Map(); for (const i of tex.installed()) inst.set(i.bundle, (inst.get(i.bundle) || 0) + 1);
-          return json(c.bundles.map(b => ({ name: b.name, count: b.tex.length, modified: inst.get(b.name) || 0 }))); }
+          const minst = new Map(); for (const i of tex.installedModels()) minst.set(i.bundle, (minst.get(i.bundle) || 0) + 1);
+          return json(c.bundles.map(b => ({ name: b.name, count: b.tex.length, modified: inst.get(b.name) || 0, models: (b.mesh || []).length, modelsModified: minst.get(b.name) || 0 })).filter(b => b.count || b.models)); }
         case "tex/list": { await needTex().loadCatalog(); const b = tex.catalog?.bundles.find(x => x.name === url.searchParams.get("bundle")); if (!b) throw new Error("unknown bundle");
           const inst = new Map(tex.installed().filter(i => i.bundle === b.name).map(i => [i.pid, i]));
           return json(b.tex.map(t => ({ pid: t.pid, name: t.name, w: t.w, h: t.h, fmt: t.fmt, mips: t.mips, replaceable: tex.replaceable(t), modified: !!inst.get(t.pid), pack: inst.get(t.pid)?.pack || null }))); }
@@ -103,9 +104,22 @@ function start({ page, localAppData, documents, tex = null }) {
           res.writeHead(200, { "Content-Type": "application/octet-stream", "Cache-Control": "no-store" }); return res.end(buf); }
         case "tex/readpack": { post(); await needTex().loadCatalog(); if (!tex.catalog) throw new Error("Scan the game first.");
           const pk = tex.readPack(await bodyOf(req)); const id = crypto.randomBytes(8).toString("hex"); packs.set(id, pk);
-          return json({ id, name: pk.name, author: pk.author, description: pk.description, items: pk.items.map(i => ({ bundle: i.bundle, pid: i.pid, texture: i.texture })), missing: pk.missing }); }
+          return json({ id, name: pk.name, author: pk.author, description: pk.description, items: pk.items.map(i => ({ bundle: i.bundle, pid: i.pid, texture: i.texture })), models: pk.models.map(m => ({ bundle: m.bundle, pid: m.pid, part: m.part })), missing: pk.missing }); }
         case "tex/applypack": { post(); const body = JSON.parse((await bodyOf(req)).toString("utf8")); const pk = packs.get(body.id); if (!pk) throw new Error("Open the pack again.");
-          packs.delete(body.id); return json(needTex().apply(pk.items)); }
+          packs.delete(body.id); return json(needTex().apply(pk.items, pk.models)); }
+        case "tex/models": { await needTex().loadCatalog(); if (!tex.catalog) return json(null);
+          const inst = new Map(tex.installedModels().map(i => [i.bundle + "|" + i.pid, i])), q = (url.searchParams.get("q") || "").toLowerCase(), only = url.searchParams.get("bundle"), out = [];
+          for (const b of tex.catalog.bundles) if (!only || b.name === only) for (const m of b.mesh || []) {
+            const i = inst.get(b.name + "|" + m.pid);
+            if (q && !(b.name || "").toLowerCase().includes(q) && !m.name.toLowerCase().includes(q) && !i) continue;
+            out.push({ bundle: b.name, pid: m.pid, name: m.name, vc: m.vc, slots: m.slots, problem: m.problem, modified: !!i, vertices: i?.vertices, pack: i?.pack || null });
+            if (out.length >= 600) break;
+          }
+          return json(out); }
+        case "tex/modelobj": { const q = url.searchParams; const txt = await needTex().exportModel(q.get("bundle"), q.get("pid")); return send(200, txt, "text/plain; charset=utf-8"); }
+        case "tex/modelapply": { post(); const body = JSON.parse((await bodyOf(req)).toString("utf8"));
+          return json(needTex().applyModels(body.items.map(i => ({ bundle: i.bundle, pid: String(i.pid), obj: String(i.obj), pack: i.pack || null })))); }
+        case "tex/installedmodels": return json(needTex().installedModels());
         case "remove": {
           post(); const p = inside(arg); const st = await fsp.stat(p);
           if (st.isDirectory()) throw Object.assign(new Error("only files can be removed"), { code: 400 });

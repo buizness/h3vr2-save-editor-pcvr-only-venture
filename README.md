@@ -57,8 +57,21 @@ padded and written back in its original spot, so nothing else in the file moves.
 `%LOCALAPPDATA%\H3VR2SaveEditor\textures` and **Uninstall** restores them byte-for-byte. The paid preorder content
 (`footlong.preorder_meta.hdog`) is never read or changed, and packs can't add or unlock items.
 
-An `.h3` pack is gzip-compressed JSON: `{"format":"h3vr2-mod","version":1,"game":"footlong.base","name","author","description",
-"textures":[{"bundle","texture","pid","width","height","png"}]}` with the PNGs base64-encoded.
+## Model mods
+
+The Models tab lists every part of every gun (each moving part is its own model, e.g. `AK74Fore_MuzzleBrake`) and swaps in
+your own 3D model from an OBJ file. **Save original** exports a part as OBJ for Blender; **Replace** (or dropping
+`PartName.obj` files) installs your version, with a 3D before/after preview. The new part can have any number of points; it keeps
+the original's position, materials and movement. Only static parts are supported (not skinned or blend-shape meshes).
+
+How it works: the Mesh object is re-serialized from its type tree with the new vertex/index data and bounds, the bundle's
+serialized file is rebuilt (later objects shifted, object table updated), the new vertex stream is appended to the `.resS`,
+and the bundle is re-packed and written back into its original slot like texture mods. Unity is left-handed, so OBJ X is
+mirrored and triangle winding flipped on the way in and out.
+
+An `.h3` pack is gzip-compressed JSON: `{"format":"h3vr2-mod","version":2,"game":"footlong.base","name","author","description",
+"textures":[{"bundle","texture","pid","width","height","png"}],"models":[{"bundle","part","pid","obj"}]}` with the PNGs
+base64-encoded and the models as OBJ text. Version 1 packs (textures only) still open.
 
 Texture encoding uses ARM's astcenc (Apache-2.0); previews use texture2ddecoder-wasm (MIT); LZMA uses LZMA-JS (MIT).
 

@@ -162,6 +162,10 @@
   .txgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
   .txcard{background:var(--panel);border:1px solid var(--line);border-radius:4px;overflow:hidden;display:flex;flex-direction:column}
   .txcard.mod{border-color:var(--mus)}
+  .mdgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;align-items:start}
+  .mdcard .txmeta{padding:10px 10px 6px} .mdslot:empty{display:none} .mdslot{padding:0 10px}
+  .mdview{margin:0;display:flex;flex-direction:column;align-items:center;gap:4px} .mdview figcaption{font-size:12px;color:var(--muted)}
+  .mdcanvas{background:radial-gradient(circle at 50% 40%,#2b2620,#14110e);border:1px solid var(--line);border-radius:4px;cursor:grab;max-width:100%;touch-action:none}
   .txpic{position:relative;aspect-ratio:1;background:repeating-conic-gradient(#1b1915 0 25%,#232019 0 50%) 0 0/20px 20px;display:grid;place-items:center}
   .txpic img{width:100%;height:100%;object-fit:contain}
   .txnoimg{color:var(--muted);font-size:12px}
@@ -728,16 +732,17 @@ function renderInfo(){
 }
 
 /* ---------- tabs ---------- */
-const TABS = ["Economy","Progress","Spawner","Base & Levels","Storage","Meatmas","Textures","Worn gear","Cosmetics","Store stock","Scans","Wiki","All files"];
+const TABS = ["Economy","Progress","Spawner","Base & Levels","Storage","Meatmas","Textures","Models","Worn gear","Cosmetics","Store stock","Scans","Wiki","All files"];
 function renderAll(){ renderInfo(); renderProfiles(); renderTabs(); renderView(); }
 function renderTabs(){
   const t=$("#tabs"); t.innerHTML="";
-  for(const name of TABS) t.append(el("button",{class:S.tab===name?"on":"", disabled:!S.cur&&name!=="Wiki"&&name!=="Textures", onclick:()=>{S.tab=name; renderTabs(); renderView();}}, name));
+  for(const name of TABS) t.append(el("button",{class:S.tab===name?"on":"", disabled:!S.cur&&name!=="Wiki"&&name!=="Textures"&&name!=="Models", onclick:()=>{S.tab=name; renderTabs(); renderView();}}, name));
 }
 function renderView(){
   const v=$("#view"); v.innerHTML=""; v.append=(...k)=>Element.prototype.append.apply(v,k.filter(x=>x!=null));
   if(!S.cur && S.tab==="Wiki"){ tabWiki(v,null); return; }
   if(S.tab==="Textures"){ tabTextures(v); return; }
+  if(S.tab==="Models"){ tabModels(v); return; }
   if(!S.cur){ v.append(scene()); v.append(el("div",{class:"empty"},
     el("p",{},"Open your save folder to start. It's usually at:"),
     el("p",{class:"id"},"C:\\Users\\<you>\\AppData\\Local\\Venture\\data\\users\\<id>\\com.rustltd.h3vr2\\external-data\\files\\SaveData"),
@@ -1240,13 +1245,13 @@ async function tabTextures(v){
   let st; try{ st=TX.st=await txApi("status"); }catch(e){ return v.append(el("div",{class:"warn"},e.message)); }
   if(!st.found){ top.append(el("div",{class:"warn"},"H3VR2 wasn't found in Venture on this PC (AppData\\Local\\Venture\\games\\com.rustltd.h3vr2).")); return; }
   const gb=(st.size/1073741824).toFixed(2);
-  top.append(el("div",{class:"txinfo"},el("b",{},"H3VR2 "+(st.version||st.code)),` · game content ${gb} GB · `,el("span",{class:st.installedTextures?"ok":""},`${st.installedTextures} texture${st.installedTextures===1?"":"s"} replaced`)),
+  top.append(el("div",{class:"txinfo"},el("b",{},"H3VR2 "+(st.version||st.code)),` · game content ${gb} GB · `,el("span",{class:st.installedTextures?"ok":""},`${st.installedTextures} texture${st.installedTextures===1?"":"s"} replaced`),(st.installedModels?` · ${st.installedModels} model${st.installedModels===1?"":"s"} replaced`:"")),
     el("div",{class:"bar",style:"margin:8px 0 0"},
       el("button",{class:st.catalog?"":"primary",onclick:()=>{ txApi("scan",{body:""}).then(()=>{ status("Reading the game's textures…"); txWatch(r=>{ status(`Found ${fmt(r.textures)} textures in ${fmt(r.bundles)} game files.`,"ok"); TX.bundles=null; renderView(); }); }).catch(fail); }},st.catalog?"Rescan game":"Scan game textures"),
       el("button",{class:st.catalog?"primary":"",disabled:!st.catalog,onclick:()=>txPickPngs()},"Import PNGs…"),
       el("button",{disabled:!st.catalog,onclick:()=>txImport()},"Import .h3 pack…"),
-      el("button",{disabled:!st.installedTextures,onclick:()=>txExport()},"Export my textures as .h3…"),
-      el("button",{disabled:!st.installedTextures,onclick:()=>{ if(!confirm("Put every original texture back into the game?")) return; txApi("uninstall",{body:JSON.stringify({all:true}),json:true}).then(()=>txWatch(r=>{ status(`Restored the original textures (${r.restored} game file${r.restored===1?"":"s"}).`,"ok"); TX.list=null; renderView(); })).catch(fail); }},"Uninstall all")),
+      el("button",{disabled:!st.installedTextures&&!st.installedModels,onclick:()=>txExport()},"Export my mods as .h3…"),
+      el("button",{disabled:!st.installedTextures&&!st.installedModels,onclick:()=>{ if(!confirm("Put every original texture and model back into the game?")) return; txApi("uninstall",{body:JSON.stringify({all:true}),json:true}).then(()=>txWatch(r=>{ status(`Restored the originals (${r.restored} game file${r.restored===1?"":"s"}).`,"ok"); TX.list=null; TX.bundles=null; MD.parts=null; renderView(); })).catch(fail); }},"Uninstall all")),
     el("div",{class:"note"},"Close H3VR2 and Venture before installing. Changes go straight into the game's files; the originals are backed up and Uninstall puts them back. A game update replaces the content file, so reinstall your packs after updating."));
   if(st.job && !st.job.finished) txWatch(()=>renderView());
   if(st.catalog){ v.ondragover=e=>{ if([...e.dataTransfer.items].some(i=>i.kind==="file")){ e.preventDefault(); v.classList.add("txdrop"); } };
@@ -1260,7 +1265,7 @@ async function tabTextures(v){
   const q=el("input",{type:"search",placeholder:"Search guns, items, levels…",value:TX.q}), only=el("input",{type:"checkbox",checked:TX.items});
   const listBox=el("div",{class:"txlist"});
   const drawList=()=>{ listBox.innerHTML=""; const t=TX.q.toLowerCase();
-    const rows=TX.bundles.filter(b=>(!TX.items||Cat.byId.has("extref://footlong.base/"+b.name.replace(/^footlong\.base_/,"")))&&(!t||b.name.toLowerCase().includes(t)||txBundleLabel(b.name).toLowerCase().includes(t)))
+    const rows=TX.bundles.filter(b=>b.count>0&&(!TX.items||Cat.byId.has("extref://footlong.base/"+b.name.replace(/^footlong\.base_/,"")))&&(!t||b.name.toLowerCase().includes(t)||txBundleLabel(b.name).toLowerCase().includes(t)))
       .sort((a,b)=>(b.modified-a.modified)||txBundleLabel(a.name).localeCompare(txBundleLabel(b.name)));
     rows.slice(0,600).forEach(b=>listBox.append(el("button",{class:"txrow"+(TX.sel===b.name?" on":""),onclick:()=>{TX.sel=b.name;TX.list=null;renderView();}},el("span",{},txBundleLabel(b.name)),el("small",{},b.modified?`${b.modified} changed · `:"",`${b.count}`))));
     if(!rows.length) listBox.append(el("div",{class:"note"},"Nothing matches."));
@@ -1345,25 +1350,170 @@ function txImport(){
   const inp=el("input",{type:"file",accept:".h3",hidden:true}); document.body.append(inp);
   inp.onchange=async()=>{ const f=inp.files[0]; inp.remove(); if(!f) return;
     try{ const pk=await txApi("readpack",{body:await f.arrayBuffer()});
-      const msg=`Install the texture pack "${pk.name}"${pk.author?" by "+pk.author:""}?\n\n${pk.description?pk.description+"\n\n":""}It replaces ${pk.items.length} texture${pk.items.length===1?"":"s"}${pk.missing.length?`; ${pk.missing.length} more aren't in this version of the game and will be skipped`:""}.\nClose H3VR2 first. The originals are backed up.`;
-      if(!pk.items.length) return status("Nothing in that pack matches this version of the game.","warn");
+      const nm=(pk.models||[]).length, what=[pk.items.length?`${pk.items.length} texture${pk.items.length===1?"":"s"}`:"",nm?`${nm} model part${nm===1?"":"s"}`:""].filter(Boolean).join(" and ");
+      const msg=`Install the mod pack "${pk.name}"${pk.author?" by "+pk.author:""}?\n\n${pk.description?pk.description+"\n\n":""}It replaces ${what}${pk.missing.length?`; ${pk.missing.length} more aren't in this version of the game and will be skipped`:""}.\nClose H3VR2 first. The originals are backed up.`;
+      if(!pk.items.length&&!nm) return status("Nothing in that pack matches this version of the game.","warn");
       if(!confirm(msg)) return;
       await txApi("applypack",{body:JSON.stringify({id:pk.id}),json:true}); status(`Installing "${pk.name}"…`);
-      txWatch(r=>{ status(`Installed "${pk.name}": ${r.installed} textures.`,"ok"); hotdogBurst(); TX.list=null; TX.bundles=null; renderView(); });
+      txWatch(r=>{ status(`Installed "${pk.name}": ${r.installed} change${r.installed===1?"":"s"}.`,"ok"); hotdogBurst(); TX.list=null; TX.bundles=null; MD.parts=null; renderView(); });
     }catch(e){ fail(e); } };
   inp.click();
 }
 function txExport(){
   const dlg=document.createElement("dialog"); dlg.className="txdlg";
-  dlg.innerHTML=`<b>Export your textures as an .h3 pack</b><p class="note">Packs every texture you've replaced into one file you can share. Others open it with Import .h3 pack.</p>
-    <label class="txf">Pack name<input id="pn" value="My texture pack"></label><label class="txf">Made by<input id="pa"></label><label class="txf">Description<input id="pd"></label>
+  dlg.innerHTML=`<b>Export your mods as an .h3 pack</b><p class="note">Packs every texture and model you've replaced into one file you can share. Others open it with Import .h3 pack.</p>
+    <label class="txf">Pack name<input id="pn" value="My mod pack"></label><label class="txf">Made by<input id="pa"></label><label class="txf">Description<input id="pd"></label>
     <div class="bar" style="justify-content:flex-end;margin:10px 0 0"><button class="c">Cancel</button><button class="o primary">Export</button></div>`;
   document.body.append(dlg); dlg.showModal();
   dlg.querySelector(".c").onclick=()=>{ dlg.close(); dlg.remove(); };
-  dlg.querySelector(".o").onclick=async()=>{ const meta={name:dlg.querySelector("#pn").value.trim()||"My texture pack",author:dlg.querySelector("#pa").value.trim(),description:dlg.querySelector("#pd").value.trim()}; dlg.close(); dlg.remove();
+  dlg.querySelector(".o").onclick=async()=>{ const meta={name:dlg.querySelector("#pn").value.trim()||"My mod pack",author:dlg.querySelector("#pa").value.trim(),description:dlg.querySelector("#pd").value.trim()}; dlg.close(); dlg.remove();
     try{ const r=await txApi("export",{body:JSON.stringify(meta),json:true,raw:true}); const blob=await r.blob();
       const a=el("a",{href:URL.createObjectURL(blob),download:meta.name.replace(/[^\w .-]/g,"").trim().replace(/\s+/g," ")+".h3"}); document.body.append(a); a.click(); a.remove();
       status(`Exported "${meta.name}". Choose where to save it.`,"ok"); }catch(e){ fail(e); } };
+}
+
+/* Models: swap a gun part's 3D model for your own (OBJ), desktop app only */
+const MD = { bundles:null, sel:null, parts:null, q:"", items:true };
+const mdPretty = (n, bundle) => { const base=(bundle||"").replace(/^footlong\.base_/,""); let s=n; if(base && s.startsWith(base)) s=s.slice(base.length); s=s.replace(/^_/,"");
+  const parts=s.split("_").map(w=>w.replace(/([a-z0-9])([A-Z])/g,"$1 $2").replace(/([A-Z]+)([A-Z][a-z])/g,"$1 $2")); return parts.filter(Boolean).join(" · ")||n; };
+// tiny OBJ viewer: drag to turn, wheel to zoom
+function mdParseObj(text){
+  const P=[],F=[]; for(const line of text.split(/\r?\n/)){ const p=line.trim().split(/\s+/);
+    if(p[0]==="v") P.push([+p[1],+p[2],+p[3]]);
+    else if(p[0]==="f"){ const ix=p.slice(1).map(x=>{ const k=parseInt(x,10); return k<0?P.length+k:k-1; }); for(let i=1;i+1<ix.length;i++) F.push([ix[0],ix[i],ix[i+1]]); } }
+  return {P,F};
+}
+function mdViewer(text, label){
+  const c=el("canvas",{class:"mdcanvas",width:300,height:220,title:"Drag to turn, scroll to zoom"}), box=el("figure",{class:"mdview"},c,el("figcaption",{},label));
+  let m; try{ m=mdParseObj(text); }catch(e){ m={P:[],F:[]}; }
+  if(!m.P.length){ box.querySelector("figcaption").textContent=label+" (no model)"; return box; }
+  const lo=[Infinity,Infinity,Infinity], hi=[-Infinity,-Infinity,-Infinity]; for(const p of m.P) for(let d=0;d<3;d++){ lo[d]=Math.min(lo[d],p[d]); hi[d]=Math.max(hi[d],p[d]); }
+  const ctr=lo.map((x,d)=>(x+hi[d])/2), rad=Math.max(1e-6,Math.hypot(hi[0]-lo[0],hi[1]-lo[1],hi[2]-lo[2])/2);
+  let yaw=0.7, pitch=0.35, zoom=1; const F=m.F.length>60000?m.F.filter((_,i)=>i%Math.ceil(m.F.length/60000)===0):m.F;
+  const draw=()=>{ const g=c.getContext("2d"), W=c.width, H=c.height; g.clearRect(0,0,W,H);
+    const cy=Math.cos(yaw), sy=Math.sin(yaw), cp=Math.cos(pitch), sp=Math.sin(pitch), s=Math.min(W,H)*0.42*zoom/rad;
+    const T=m.P.map(p=>{ const x=p[0]-ctr[0], y=p[1]-ctr[1], z=p[2]-ctr[2]; const x1=cy*x+sy*z, z1=-sy*x+cy*z; const y2=cp*y-sp*z1, z2=sp*y+cp*z1; return [W/2+x1*s, H/2-y2*s, z2]; });
+    const tris=[]; for(const f of F){ const a=T[f[0]],b=T[f[1]],d=T[f[2]]; if(!a||!b||!d) continue;
+      const ux=b[0]-a[0], uy=b[1]-a[1], vx=d[0]-a[0], vy=d[1]-a[1]; const area=ux*vy-uy*vx;
+      // shade by the face's turn toward the viewer (works for either winding)
+      const A=m.P[f[0]],B=m.P[f[1]],D=m.P[f[2]]; const e1=[B[0]-A[0],B[1]-A[1],B[2]-A[2]], e2=[D[0]-A[0],D[1]-A[1],D[2]-A[2]];
+      let n=[e1[1]*e2[2]-e1[2]*e2[1], e1[2]*e2[0]-e1[0]*e2[2], e1[0]*e2[1]-e1[1]*e2[0]]; const L=Math.hypot(...n)||1; n=n.map(x=>x/L);
+      const nz=Math.abs(sp*n[1]+cp*(-sy*n[0]+cy*n[2])), ny=Math.abs(cp*n[1]-sp*(-sy*n[0]+cy*n[2]));
+      tris.push([(a[2]+b[2]+d[2])/3,a,b,d,0.35+0.5*nz+0.15*ny,area]); }
+    tris.sort((p,q)=>p[0]-q[0]);
+    for(const t of tris){ const k=Math.round(70+150*Math.min(1,t[4])); g.fillStyle=`rgb(${k},${Math.round(k*0.82)},${Math.round(k*0.6)})`; g.strokeStyle=g.fillStyle;
+      g.beginPath(); g.moveTo(t[1][0],t[1][1]); g.lineTo(t[2][0],t[2][1]); g.lineTo(t[3][0],t[3][1]); g.closePath(); g.fill(); g.stroke(); }
+  };
+  let drag=null; c.onpointerdown=e=>{ drag=[e.clientX,e.clientY]; c.setPointerCapture(e.pointerId); };
+  c.onpointermove=e=>{ if(!drag) return; yaw+=(e.clientX-drag[0])*0.01; pitch=Math.max(-1.5,Math.min(1.5,pitch+(e.clientY-drag[1])*0.01)); drag=[e.clientX,e.clientY]; draw(); };
+  c.onpointerup=()=>drag=null; c.onwheel=e=>{ e.preventDefault(); zoom=Math.max(0.3,Math.min(6,zoom*(e.deltaY<0?1.12:1/1.12))); draw(); };
+  box.querySelector("figcaption").textContent=`${label} · ${fmt(m.P.length)} points`;
+  requestAnimationFrame(draw); return box;
+}
+const mdObjUrl = (bundle,pid) => `/api/tex/modelobj?bundle=${encodeURIComponent(bundle)}&pid=${encodeURIComponent(pid)}`;
+async function mdOriginalObj(bundle,pid){ const r=await txApi(mdObjUrl(bundle,pid).replace("/api/tex/",""),{raw:true}); return r.text(); }
+async function tabModels(v){
+  const X=window.H3EXE;
+  if(!X || !X.tex){ v.append(el("div",{class:"empty"},el("p",{},"Model mods"),el("p",{},"Swapping gun parts needs the desktop app (the single H3VR2 Save Editor.exe). The browser and Lite versions can't change game files."))); return; }
+  const top=el("div",{class:"panel txtop"}), body=el("div",{class:"txbody"});
+  const prog=el("div",{class:"txprog",id:"txprog",hidden:true},el("span",{},"Working…"),el("div",{},el("i",{})));
+  v.append(top,prog,body);
+  let st; try{ st=TX.st=await txApi("status"); }catch(e){ return v.append(el("div",{class:"warn"},e.message)); }
+  if(!st.found){ top.append(el("div",{class:"warn"},"H3VR2 wasn't found in Venture on this PC (AppData\\Local\\Venture\\games\\com.rustltd.h3vr2).")); return; }
+  top.append(el("div",{class:"txinfo"},el("b",{},"H3VR2 "+(st.version||st.code)),` · `,el("span",{class:st.installedModels?"ok":""},`${st.installedModels||0} model part${st.installedModels===1?"":"s"} replaced`)),
+    el("div",{class:"bar",style:"margin:8px 0 0"},
+      el("button",{class:st.catalog?"":"primary",onclick:()=>{ txApi("scan",{body:""}).then(()=>{ status("Reading the game's models and textures…"); txWatch(r=>{ status(`Found ${fmt(r.models||0)} model parts and ${fmt(r.textures)} textures.`,"ok"); TX.bundles=null; MD.bundles=null; MD.parts=null; renderView(); }); }).catch(fail); }},st.catalog?"Rescan game":"Scan game"),
+      el("button",{class:st.catalog?"primary":"",disabled:!st.catalog,onclick:()=>mdPickObjs()},"Import OBJs…"),
+      el("button",{disabled:!st.catalog,onclick:()=>txImport()},"Import .h3 pack…"),
+      el("button",{disabled:!st.installedTextures&&!st.installedModels,onclick:()=>txExport()},"Export my mods as .h3…"),
+      el("button",{disabled:!st.installedModels,onclick:async()=>{ if(!confirm("Put every original model part back into the game?")) return;
+        try{ const list=await txApi("installedmodels"); await txApi("uninstall",{body:JSON.stringify({items:list.map(i=>({bundle:i.bundle,pid:i.pid,kind:"model"}))}),json:true});
+          txWatch(r=>{ status(`Restored the original models (${r.restored} game file${r.restored===1?"":"s"}).`,"ok"); MD.parts=null; MD.bundles=null; renderView(); }); }catch(e){ fail(e); } }},"Uninstall all models")),
+    el("div",{class:"note"},"Swap any part of a gun (muzzle, stock, sights…) for your own 3D model. Save original gives you the part as an OBJ file: open it in Blender, change it, export as OBJ, then Replace. The part keeps its place and how it moves, so build your model where the original sits. Close H3VR2 and Venture before installing; originals are backed up."));
+  if(st.job && !st.job.finished) txWatch(()=>renderView());
+  if(st.catalog){ v.ondragover=e=>{ if([...e.dataTransfer.items].some(i=>i.kind==="file")){ e.preventDefault(); v.classList.add("txdrop"); } };
+    v.ondragleave=e=>{ if(!v.contains(e.relatedTarget)) v.classList.remove("txdrop"); };
+    v.ondrop=e=>{ e.preventDefault(); e.stopPropagation(); v.classList.remove("txdrop"); const fs=[...e.dataTransfer.files].filter(f=>/\.obj$/i.test(f.name)); if(fs.length) mdImportObjs(fs); else status("Drop .obj model files here.","warn"); }; }
+  if(!st.catalog){ body.append(el("div",{class:"empty"},el("p",{},"Scan the game first"),el("p",{},"The editor reads the game's content file once (about a minute) to list every model part. Nothing is changed."))); return; }
+  if(!MD.bundles){ try{ MD.bundles=(await txApi("bundles")).filter(b=>b.models>0); }catch(e){ return body.append(el("div",{class:"warn"},e.message)); } }
+  if(!MD.bundles.length){ body.append(el("div",{class:"empty"},el("p",{},"Rescan the game"),el("p",{},"This scan was made before model support. Click Rescan game once to list the model parts."))); return; }
+  const left=el("div",{class:"txleft"}), right=el("div",{class:"txright"}); body.append(left,right);
+  const q=el("input",{type:"search",placeholder:"Search guns, items…",value:MD.q}), only=el("input",{type:"checkbox",checked:MD.items});
+  const listBox=el("div",{class:"txlist"});
+  const drawList=()=>{ listBox.innerHTML=""; const t=MD.q.toLowerCase();
+    const rows=MD.bundles.filter(b=>(!MD.items||Cat.byId.has("extref://footlong.base/"+b.name.replace(/^footlong\.base_/,"")))&&(!t||b.name.toLowerCase().includes(t)||txBundleLabel(b.name).toLowerCase().includes(t)))
+      .sort((a,b)=>(b.modelsModified-a.modelsModified)||txBundleLabel(a.name).localeCompare(txBundleLabel(b.name)));
+    rows.slice(0,600).forEach(b=>listBox.append(el("button",{class:"txrow"+(MD.sel===b.name?" on":""),onclick:()=>{MD.sel=b.name;MD.parts=null;renderView();}},el("span",{},txBundleLabel(b.name)),el("small",{},b.modelsModified?`${b.modelsModified} changed · `:"",`${b.models} parts`))));
+    if(!rows.length) listBox.append(el("div",{class:"note"},"Nothing matches."));
+  };
+  q.oninput=()=>{MD.q=q.value;drawList();}; only.onchange=()=>{MD.items=only.checked;drawList();};
+  left.append(q,el("label",{class:"chk",style:"margin:6px 0"},only,"Only items (guns, gear…)"),listBox); drawList();
+  if(!MD.sel){ right.append(el("div",{class:"empty"},el("p",{},"Pick a gun"),el("p",{},"Choose a gun or item on the left to see its parts."))); return; }
+  if(!MD.parts){ try{ MD.parts=(await txApi("models?bundle="+encodeURIComponent(MD.sel))).filter(p=>p.bundle===MD.sel); }catch(e){ return right.append(el("div",{class:"warn"},e.message)); } }
+  right.append(el("div",{class:"txhead"},el("h2",{},txBundleLabel(MD.sel)),el("span",{class:"id"},MD.sel)));
+  const grid=el("div",{class:"mdgrid"});
+  for(const p of [...MD.parts].sort((a,b)=>(b.modified-a.modified)||a.name.localeCompare(b.name))){
+    const file=el("input",{type:"file",accept:".obj",hidden:true});
+    file.onchange=()=>{ const f=file.files[0]; file.value=""; if(f) mdReplace(p,f); };
+    const viewBtn=el("button",{onclick:async()=>{ viewBtn.disabled=true; try{ const t=await mdOriginalObj(p.bundle,p.pid); card.querySelector(".mdslot").replaceChildren(mdViewer(t,"Original")); }catch(e){ fail(e); } }},"View 3D");
+    const card=el("div",{class:"txcard mdcard"+(p.modified?" mod":"")},
+      el("div",{class:"txmeta"},el("b",{},mdPretty(p.name,p.bundle)),el("span",{class:"id"},p.name),
+        el("small",{},`${fmt(p.vc)} points`+(p.slots>1?` · ${p.slots} material slots`:"")+(p.modified?` · now ${fmt(p.vertices||0)} points`:"")),
+        p.modified?el("span",{class:"txbadge",style:"position:static;align-self:flex-start;margin-top:4px"},"Changed"+(p.pack?" · "+p.pack:"")):null,
+        p.problem?el("small",{class:"note",style:"margin:2px 0 0"},p.problem):null),
+      el("div",{class:"mdslot"}),
+      el("div",{class:"bar",style:"margin:0"},
+        p.problem?null:el("button",{class:"primary",onclick:()=>file.click()},"Replace…"),
+        p.problem?null:viewBtn,
+        p.problem?null:el("button",{onclick:async()=>{ try{ const t=await mdOriginalObj(p.bundle,p.pid); const a=el("a",{href:URL.createObjectURL(new Blob([t],{type:"text/plain"})),download:p.name+".obj"}); document.body.append(a); a.click(); a.remove(); }catch(e){ fail(e); } }},"Save original"),
+        p.modified?el("button",{onclick:()=>{ txApi("uninstall",{body:JSON.stringify({items:[{bundle:p.bundle,pid:p.pid,kind:"model"}]}),json:true}).then(()=>txWatch(()=>{ status(`${mdPretty(p.name,p.bundle)} is back to the original.`,"ok"); MD.parts=null; MD.bundles=null; renderView(); })).catch(fail); }},"Restore"):null),
+      file);
+    grid.append(card);
+  }
+  right.append(grid, el("div",{class:"note"},"Tip: in Blender, import the original with File › Import › Wavefront (.obj), edit or model around it, then File › Export › Wavefront (.obj) with only your new part selected. Name the file like the part (AK74Fore_MuzzleBrake.obj) to drop several at once. Sizes are in metres; keep it about the same size so it still fits the gun."));
+}
+async function mdReplace(p, f){
+  const text=await f.text();
+  const dlg=document.createElement("dialog"); dlg.className="txdlg txbig";
+  const cmp=el("div",{class:"txcmp"}); let orig=""; try{ orig=await mdOriginalObj(p.bundle,p.pid); }catch(e){}
+  cmp.append(mdViewer(orig,"Now"), mdViewer(text,"Yours"));
+  const n=mdParseObj(text); const big=n.P.length>200000;
+  dlg.append(...[el("b",{},`Replace ${mdPretty(p.name,p.bundle)}?`), cmp,
+    el("p",{class:"note"},"Drag either view to turn it. Your model takes the original part's place, materials and movement. Close H3VR2 first; the original is backed up."),
+    big?el("div",{class:"warn"},`That's a very detailed model (${fmt(n.P.length)} points). It may not fit in the game file; simplify it if installing fails.`):null,
+    el("div",{class:"bar",style:"justify-content:flex-end;margin:0"},
+      el("button",{onclick:()=>{ dlg.close(); dlg.remove(); }},"Cancel"),
+      el("button",{class:"primary",disabled:!n.P.length||!n.F.length,onclick:async()=>{ dlg.close(); dlg.remove();
+        try{ await txApi("modelapply",{body:JSON.stringify({items:[{bundle:p.bundle,pid:p.pid,obj:text}]}),json:true}); status(`Installing your ${mdPretty(p.name,p.bundle)}…`);
+          txWatch(()=>{ status(`${mdPretty(p.name,p.bundle)} is replaced in the game. Start H3VR2 to see it.`,"ok"); hotdogBurst(); MD.parts=null; MD.bundles=null; renderView(); }); }catch(e){ fail(e); } }},"Install into game")))].filter(Boolean));
+  document.body.append(dlg); dlg.showModal();
+}
+function mdPickObjs(){
+  const inp=el("input",{type:"file",accept:".obj",multiple:true,hidden:true}); document.body.append(inp);
+  inp.onchange=()=>{ const fs=[...inp.files]; inp.remove(); if(fs.length) mdImportObjs(fs); }; inp.click();
+}
+async function mdImportObjs(files){
+  const rows=[];
+  for(const f of files){ const base=f.name.replace(/\.obj$/i,"").replace(/\s*\(\d+\)$/,"").trim();
+    let m=[]; try{ m=(await txApi("models?q="+encodeURIComponent(base))).filter(p=>p.name.toLowerCase()===base.toLowerCase()&&!p.problem); }catch(e){ return fail(e); }
+    rows.push({f,base,matches:m,pick:m[0]||null}); }
+  const dlg=document.createElement("dialog"); dlg.className="txdlg txbig"; const list=el("div",{class:"txmatch"});
+  for(const r of rows){
+    const chk=el("input",{type:"checkbox",checked:!!r.pick,disabled:!r.pick}); r.chk=chk; let target;
+    if(!r.matches.length) target=el("span",{class:"warn",style:"margin:0;padding:2px 8px"},"No model part is named "+r.base);
+    else if(r.matches.length===1) target=el("span",{},txBundleLabel(r.pick.bundle)+" · "+mdPretty(r.pick.name,r.pick.bundle));
+    else { target=el("select",{},r.matches.map((t,i)=>el("option",{value:String(i)},txBundleLabel(t.bundle)+" · "+mdPretty(t.name,t.bundle)))); target.onchange=()=>{ r.pick=r.matches[Number(target.value)]; }; }
+    list.append(el("label",{class:"txmrow"},chk,el("div",{},el("b",{},r.f.name),target)));
+  }
+  const count=()=>rows.filter(r=>r.chk.checked).length;
+  const go=el("button",{class:"primary",disabled:!count(),onclick:async()=>{ const sel=rows.filter(r=>r.chk.checked&&r.pick); dlg.close(); dlg.remove();
+      const items=[]; for(const r of sel) items.push({bundle:r.pick.bundle,pid:r.pick.pid,obj:await r.f.text()});
+      try{ await txApi("modelapply",{body:JSON.stringify({items}),json:true}); status(`Installing ${items.length} model part${items.length===1?"":"s"}…`);
+        txWatch(res=>{ status(`Installed ${res.installed} model part${res.installed===1?"":"s"} into the game. Start H3VR2 to see them.`,"ok"); hotdogBurst(); MD.parts=null; MD.bundles=null; renderView(); }); }catch(e){ fail(e); } }},`Install ${count()} into game`);
+  dlg.append(el("b",{},`Import ${files.length} model${files.length===1?"":"s"}`),el("p",{class:"note"},"Each OBJ goes to the part with the same name. Close H3VR2 first; the originals are backed up."),list,
+    el("div",{class:"bar",style:"justify-content:flex-end;margin:10px 0 0"},el("button",{onclick:()=>{ dlg.close(); dlg.remove(); }},"Cancel"),go));
+  list.addEventListener("change",()=>{ const k=count(); go.textContent=`Install ${k} into game`; go.disabled=!k; });
+  document.body.append(dlg); dlg.showModal();
 }
 
 /* Worn gear & cosmetics */
