@@ -22,13 +22,13 @@ cp -r desktop/node_modules/lzma desktop/node_modules/texture2ddecoder-wasm "$APP
 cp desktop/node_modules/@gpu-tex-enc/astc/LICENSE "$APP/resources/app/licenses/astcenc-LICENSE.txt"
 cp desktop/node_modules/texture2ddecoder-wasm/LICENSE "$APP/resources/app/licenses/texture2ddecoder-wasm-LICENSE.txt"
 cp desktop/node_modules/lzma/license "$APP/resources/app/licenses/lzma-js-LICENSE.txt" 2>/dev/null || true
-printf '{"name":"h3vr2-save-editor","productName":"H3VR2 Save Editor","version":"2.5.0","main":"main.js","license":"MIT"}\n' > "$APP/resources/app/package.json"
+printf '{"name":"h3vr2-save-editor","productName":"H3VR2 Save Editor","version":"2.6.0","main":"main.js","license":"MIT"}\n' > "$APP/resources/app/package.json"
 cp LICENSE "$APP/LICENSE-h3vr2-save-editor.txt"
-node tools/set_icon.js "$APP/H3VR2 Save Editor.exe" desktop/icon.ico 2.5.0
+node tools/set_icon.js "$APP/H3VR2 Save Editor.exe" desktop/icon.ico 2.6.0
 
 # 4. Single-file exe: the desktop app packed inside a small launcher
 (cd dist/app && zip -q -r -9 ../../launcher/app.zip "H3VR2 Save Editor")
 (cd launcher && GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -H windowsgui" -o "../dist/H3VR2 Save Editor.exe" .)
-node tools/set_icon.js "dist/H3VR2 Save Editor.exe" desktop/icon.ico 2.5.0
+node tools/set_icon.js "dist/H3VR2 Save Editor.exe" desktop/icon.ico 2.6.0
 (cd dist && zip -q -0 "H3VR2-Save-Editor-single.zip" "H3VR2 Save Editor.exe")
 echo "Done. Upload dist/H3VR2-Save-Editor-single.zip (and the Lite exe / HTML) to a GitHub release."

@@ -91,6 +91,11 @@ function start({ page, localAppData, documents, tex = null }) {
         case "tex/png": { const q = url.searchParams; await needTex().loadCatalog(); const { t } = tex.find(q.get("bundle"), q.get("pid")); const png = await tex.preview(q.get("bundle"), q.get("pid"), t.w, false);
           res.writeHead(200, { "Content-Type": "image/png", "Content-Disposition": `attachment; filename="${t.name.replace(/[^\w.-]/g, "_")}.png"`, "Cache-Control": "no-store" }); return res.end(png); }
         case "tex/installed": return json(needTex().installed());
+        case "tex/find": { post(); await needTex().loadCatalog(); if (!tex.catalog) throw new Error("Scan the game first.");
+          const want = new Set(JSON.parse((await bodyOf(req)).toString("utf8")).names.map(n => String(n).toLowerCase())), out = [];
+          for (const b of tex.catalog.bundles) for (const t of b.tex) if (want.has(String(t.name).toLowerCase()))
+            out.push({ name: t.name, bundle: b.name, pid: t.pid, w: t.w, h: t.h, fmt: t.fmt, replaceable: tex.replaceable(t) });
+          return json(out); }
         case "tex/apply": { post(); const body = JSON.parse((await bodyOf(req)).toString("utf8"));
           return json(needTex().apply(body.items.map(i => ({ bundle: i.bundle, pid: String(i.pid), png: Buffer.from(i.png, "base64"), pack: i.pack || null })))); }
         case "tex/uninstall": { post(); const body = JSON.parse((await bodyOf(req)).toString("utf8")); return json(needTex().uninstall(body.all ? "all" : body.items)); }
