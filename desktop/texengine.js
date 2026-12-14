@@ -300,10 +300,11 @@ class TexEngine {
       const lvl = img.resize({ width: m.w, height: m.h, quality: "best" });
       const bgra = flipRows(Buffer.from(lvl.toBitmap()), m.w, m.h);
       if (ASTC[t.fmt]) {
-        const inP = path.join(tmp, `m${k}.png`), outP = path.join(tmp, `m${k}.astc`);
+        const tag = `${++this.encSeq || (this.encSeq = 1)}_${k}`, inP = path.join(tmp, `in${tag}.png`), outP = path.join(tmp, `out${tag}.astc`);
         await fsp.writeFile(inP, this.nativeImage.createFromBitmap(bgra, { width: m.w, height: m.h }).toPNG());
         await this.astcenc(["-cl", inP, outP, `${ASTC[t.fmt][0]}x${ASTC[t.fmt][1]}`, k === 0 ? "-medium" : "-fast", "-silent"]);
         const a = await fsp.readFile(outP); parts.push(a.subarray(16));
+        for (const f of [inP, outP]) fsp.rm(f, { force: true }).catch(() => {});
       } else {
         const px = m.w * m.h, o = Buffer.alloc(m.n);
         for (let p = 0; p < px; p++) { if (t.fmt === 4) { o[p*4]=bgra[p*4+2]; o[p*4+1]=bgra[p*4+1]; o[p*4+2]=bgra[p*4]; o[p*4+3]=bgra[p*4+3]; } else if (t.fmt === 3) { o[p*3]=bgra[p*4+2]; o[p*3+1]=bgra[p*4+1]; o[p*3+2]=bgra[p*4]; } else o[p]=bgra[p*4+3]; }
@@ -313,13 +314,23 @@ class TexEngine {
     }
     return Buffer.concat(parts);
   }
-  astcenc(args) {
+  // run astcenc; retries because antivirus scanners briefly lock freshly written files on Windows
+  async astcenc(args) {
     const tries = ["astcenc-avx2.exe", "astcenc-sse4.1.exe", "astcenc-sse2.exe", "astcenc-avx2", "astcenc-sse4.1", "astcenc-sse2"].map(n => path.join(this.astcencDir, n)).filter(f => fs.existsSync(f));
-    return new Promise((res, rej) => {
-      const next = i => { if (i >= tries.length) return rej(new Error("The texture encoder couldn't run on this PC."));
-        cp.execFile(tries[i], args, { windowsHide: true, timeout: 600000 }, err => err ? next(i + 1) : res()); };
-      next(0);
-    });
+    if (!tries.length) throw new Error("The texture encoder is missing from the editor's folder (antivirus may have removed it). Re-download the editor, or allow it in your antivirus.");
+    const run = exe => new Promise(res => cp.execFile(exe, args, { windowsHide: true, timeout: 600000 }, (err, so, se) => res(err ? { err, out: String(se || so || "").trim() } : null)));
+    let last = null;
+    for (let attempt = 0; attempt < 4; attempt++) {
+      for (const exe of (attempt === 0 ? tries : [this.goodEncoder || tries[0]])) {
+        const r = await run(exe); if (!r) { this.goodEncoder = exe; return; }
+        last = { exe: path.basename(exe), ...r };
+        if (r.err.code === "ENOENT" || r.err.code === "EACCES" || r.err.code === "EPERM" || r.err.code === "UNKNOWN") continue;   // can't start this build: try the next one
+      }
+      await new Promise(r => setTimeout(r, 700 * (attempt + 1)));
+    }
+    const why = last ? (last.out ? last.out.split(/\r?\n/).slice(-2).join(" ") : last.err.code ? `${last.err.code}${last.err.errno ? " " + last.err.errno : ""}` : `exit ${last.err.code ?? "?"}${last.err.signal ? " " + last.err.signal : ""}`) : "unknown";
+    this.log(`astcenc failed: ${last?.exe} ${why}`);
+    throw new Error(`The texture encoder failed (${why}). Antivirus may be blocking it; try again, or allow the editor's folder in your antivirus.`);
   }
   // install replacements: items = [{bundle, pid, png(Buffer), pack}], models = [{bundle, pid, obj(text), pack}]
   apply(items, models = []) {
@@ -328,49 +339,59 @@ class TexEngine {
       await this.loadCatalog(); if (!this.catalog) throw new Error("Scan the game first.");
       const reg = this.loadReg(), dir = this.stateDir(), tmp = await fsp.mkdtemp(path.join(os.tmpdir(), "h3tex-"));
       fs.mkdirSync(path.join(dir, "replacements"), { recursive: true }); fs.mkdirSync(path.join(dir, "originals"), { recursive: true });
-      const touched = new Set();
+      const pending = new Map(), skipped = [];      // bundle -> [{kind, pid, entry}]
+      const add = (b, x) => { if (!pending.has(b.name)) pending.set(b.name, { b, list: [] }); pending.get(b.name).list.push(x); };
       try {
         for (const it of items) {
-          const { b, t } = this.find(it.bundle, it.pid);
-          if (!this.replaceable(t)) throw new Error(`${t.name} uses a format the editor can't replace yet.`);
-          j.msg = `Encoding ${t.name} (${t.w}×${t.h}) ${j.done + 1}/${items.length}`;
-          const data = await this.encode(t, it.png, tmp);
-          const key = `${b.name}__${t.pid}`.replace(/[^\w.-]/g, "_");
-          await fsp.writeFile(path.join(dir, "replacements", key + ".bin"), data); await fsp.writeFile(path.join(dir, "replacements", key + ".png"), it.png);
-          const e = reg.bundles[b.name] ||= { off: b.off, size: b.size, repl: {} };
-          e.repl[t.pid] = { name: t.name, bin: key + ".bin", png: key + ".png", pack: it.pack || null, sha: sha(data) };
-          touched.add(b.name); j.done++;
+          let label = it.texture || it.pid;
+          try {
+            const { b, t } = this.find(it.bundle, it.pid); label = t.name;
+            if (!this.replaceable(t)) throw new Error("uses a format the editor can't replace yet");
+            j.msg = `Encoding ${t.name} (${t.w}×${t.h}) ${j.done + 1}/${items.length + models.length}`;
+            const key = `${b.name}__${t.pid}`.replace(/[^\w.-]/g, "_"), binP = path.join(dir, "replacements", key + ".bin"), pngP = path.join(dir, "replacements", key + ".png");
+            const want = mipSizes(t.fmt, t.w, t.h, t.mips).reduce((a, m) => a + m.n, 0);
+            let data = null;
+            try { if (fs.readFileSync(pngP).equals(it.png)) { const d = fs.readFileSync(binP); if (d.length === want) data = d; } } catch {}   // same picture encoded before: reuse it
+            if (!data) { data = await this.encode(t, it.png, tmp); await fsp.writeFile(binP, data); await fsp.writeFile(pngP, it.png); }
+            add(b, { kind: "tex", pid: t.pid, entry: { name: t.name, bin: key + ".bin", png: key + ".png", pack: it.pack || null, sha: sha(data) } });
+          } catch (err) { skipped.push(`${label}: ${err.message}`); this.log(`skipped ${label}: ${err.message}`); }
+          j.done++;
         }
-        const undo = [];
         if (models.length) fs.mkdirSync(path.join(dir, "models"), { recursive: true });
         for (const it of models) {
-          const { b, m } = this.findMesh(it.bundle, it.pid); if (m.problem) throw new Error(`${m.name}: ${m.problem}`);
-          j.msg = `Checking model ${m.name} ${j.done + 1}/${items.length + models.length}`;
-          const mesh = MESH.objToMesh(MESH.parseOBJ(it.obj), m.slots);       // validates the file early
-          const key = `${b.name}__${m.pid}`.replace(/[^\w.-]/g, "_") + ".obj";
-          await fsp.writeFile(path.join(dir, "models", key + ".new"), it.obj);
-          const e = reg.bundles[b.name] ||= { off: b.off, size: b.size, repl: {} }; e.models ||= {};
-          undo.push({ e, pid: m.pid, prev: e.models[m.pid], key });
-          e.models[m.pid] = { name: m.name, file: key + ".new", pack: it.pack || null, vertices: mesh.vc };
-          touched.add(b.name); j.done++;
+          let label = it.part || it.pid;
+          try {
+            const { b, m } = this.findMesh(it.bundle, it.pid); label = m.name; if (m.problem) throw new Error(m.problem);
+            j.msg = `Checking model ${m.name} ${j.done + 1}/${items.length + models.length}`;
+            const mesh = MESH.objToMesh(MESH.parseOBJ(it.obj), m.slots);       // validates the file early
+            const key = `${b.name}__${m.pid}`.replace(/[^\w.-]/g, "_") + ".obj";
+            await fsp.writeFile(path.join(dir, "models", key + ".new"), it.obj);
+            add(b, { kind: "model", pid: m.pid, key, entry: { name: m.name, file: key + ".new", pack: it.pack || null, vertices: mesh.vc } });
+          } catch (err) { skipped.push(`${label}: ${err.message}`); }
+          j.done++;
         }
-        j.msg = "Writing to the game file…";
-        for (const name of touched) {
+        if (!pending.size) throw new Error("Nothing could be installed. " + skipped.slice(0, 3).join("; "));
+        let n = 0, written = 0;
+        for (const [name, { b, list }] of pending) {
+          j.msg = `Writing to the game file… ${++n}/${pending.size}`;
+          const e = reg.bundles[name] ||= { off: b.off, size: b.size, repl: {} }; e.models ||= {};
+          const prev = list.map(x => [x, x.kind === "tex" ? e.repl[x.pid] : e.models[x.pid]]);
+          for (const x of list) (x.kind === "tex" ? e.repl : e.models)[x.pid] = x.entry;
           try { await this.writeBundle(reg, name); }
-          catch (err) {   // put this bundle's model records back the way they were, then stop
-            for (const u of undo) if (u.e === reg.bundles[name]) { fs.rmSync(path.join(dir, "models", u.key + ".new"), { force: true }); if (u.prev) u.e.models[u.pid] = u.prev; else delete u.e.models[u.pid]; }
-            this.saveReg(reg); throw err;
+          catch (err) {     // put this bundle's records back, keep going with the others
+            for (const [x, p] of prev) { const tgt = x.kind === "tex" ? e.repl : e.models; if (p) tgt[x.pid] = p; else delete tgt[x.pid]; if (x.kind === "model") fs.rmSync(path.join(dir, "models", x.key + ".new"), { force: true }); }
+            if (!Object.keys(e.repl).length && !Object.keys(e.models).length && !e.curSha) delete reg.bundles[name];
+            this.saveReg(reg); for (const x of list) skipped.push(`${x.entry.name}: ${err.message}`); continue;
           }
-          for (const u of undo) if (u.e === reg.bundles[name]) {   // committed: move the new OBJ into place
-            fs.renameSync(path.join(dir, "models", u.key + ".new"), path.join(dir, "models", u.key)); u.e.models[u.pid].file = u.key; }
-          this.saveReg(reg);
+          for (const x of list) if (x.kind === "model") { fs.renameSync(path.join(dir, "models", x.key + ".new"), path.join(dir, "models", x.key)); e.models[x.pid].file = x.key; }
+          this.saveReg(reg); written += list.length;
         }
+        if (!written) throw new Error("Nothing could be installed. " + skipped.slice(0, 3).join("; "));
         j.done++;
-        return { installed: items.length + models.length, bundles: touched.size };
+        return { installed: written, bundles: pending.size, skipped };
       } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
     });
   }
-  // rebuild one bundle from its original + all its installed replacements, then write it in place
   async writeBundle(reg, name) {
     const b = this.catalog.bundles.find(x => x.name === name), e = reg.bundles[name], dir = this.stateDir();
     const fh = await fsp.open(this.game.file, "r+").catch(err => { throw new Error(err.code === "EBUSY" || err.code === "EPERM" ? "The game file is in use. Close H3VR2 and Venture, then try again." : err.message); });

@@ -1233,8 +1233,16 @@ function txWatch(onDone){
     const b=document.getElementById("txprog"); if(!j||!b){ return; }
     b.querySelector("span").textContent=j.msg; b.querySelector("i").style.width=(j.total?Math.round(100*j.done/j.total):5)+"%";
     if(j.finished){ clearInterval(TX.poll); TX.poll=null; b.hidden=true;
-      if(j.error){ fail(new Error(j.error)); } else onDone?.(j.result); }
+      if(j.error){ fail(new Error(j.error)); } else { onDone?.(j.result); if(j.result?.skipped?.length) txSkipped(j.result); } }
   },500);
+}
+function txSkipped(r){
+  const dlg=document.createElement("dialog"); dlg.className="txdlg";
+  dlg.append(el("b",{},`${r.skipped.length} item${r.skipped.length===1?" was":"s were"} skipped`),
+    el("p",{class:"note"},`${r.installed} other change${r.installed===1?" was":"s were"} installed fine. Install the same pack or pictures again to retry these; finished ones are reused, so it's quick.`),
+    el("div",{class:"txmatch",style:"max-height:240px;overflow:auto;font-size:13px"},...r.skipped.slice(0,60).map(x=>el("div",{},x))),
+    el("div",{class:"bar",style:"justify-content:flex-end;margin:10px 0 0"},el("button",{class:"primary",onclick:()=>{ dlg.close(); dlg.remove(); }},"OK")));
+  document.body.append(dlg); dlg.showModal();
 }
 async function tabTextures(v){
   const X=window.H3EXE;
@@ -1485,7 +1493,7 @@ async function mdReplace(p, f){
       el("button",{onclick:()=>{ dlg.close(); dlg.remove(); }},"Cancel"),
       el("button",{class:"primary",disabled:!n.P.length||!n.F.length,onclick:async()=>{ dlg.close(); dlg.remove();
         try{ await txApi("modelapply",{body:JSON.stringify({items:[{bundle:p.bundle,pid:p.pid,obj:text}]}),json:true}); status(`Installing your ${mdPretty(p.name,p.bundle)}…`);
-          txWatch(()=>{ status(`${mdPretty(p.name,p.bundle)} is replaced in the game. Start H3VR2 to see it.`,"ok"); hotdogBurst(); MD.parts=null; MD.bundles=null; renderView(); }); }catch(e){ fail(e); } }},"Install into game")))].filter(Boolean));
+          txWatch(()=>{ status(`${mdPretty(p.name,p.bundle)} is replaced in the game. Start H3VR2 to see it.`,"ok"); hotdogBurst(); MD.parts=null; MD.bundles=null; renderView(); }); }catch(e){ fail(e); } }},"Install into game"))].filter(Boolean));
   document.body.append(dlg); dlg.showModal();
 }
 function mdPickObjs(){
