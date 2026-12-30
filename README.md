@@ -71,7 +71,8 @@ mirrored and triangle winding flipped on the way in and out.
 
 An `.h3` pack is gzip-compressed JSON: `{"format":"h3vr2-mod","version":2,"game":"footlong.base","name","author","description",
 "textures":[{"bundle","texture","pid","width","height","png"}],"models":[{"bundle","part","pid","obj"}]}` with the PNGs
-base64-encoded and the models as OBJ text. Version 1 packs (textures only) still open.
+base64-encoded and the models as OBJ text. Version 3 packs add `"materials":[{"bundle","material","colors":{"_Prop":[r,g,b,a]},"floats":{"_Prop":n}}]`,
+which change a material's colour and number settings in place. Version 1 and 2 packs still open.
 
 Texture encoding uses ARM's astcenc (Apache-2.0); previews use texture2ddecoder-wasm (MIT); LZMA uses LZMA-JS (MIT).
 

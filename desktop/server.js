@@ -104,9 +104,9 @@ function start({ page, localAppData, documents, tex = null }) {
           res.writeHead(200, { "Content-Type": "application/octet-stream", "Cache-Control": "no-store" }); return res.end(buf); }
         case "tex/readpack": { post(); await needTex().loadCatalog(); if (!tex.catalog) throw new Error("Scan the game first.");
           const pk = tex.readPack(await bodyOf(req)); const id = crypto.randomBytes(8).toString("hex"); packs.set(id, pk);
-          return json({ id, name: pk.name, author: pk.author, description: pk.description, items: pk.items.map(i => ({ bundle: i.bundle, pid: i.pid, texture: i.texture })), models: pk.models.map(m => ({ bundle: m.bundle, pid: m.pid, part: m.part })), missing: pk.missing }); }
+          return json({ id, name: pk.name, author: pk.author, description: pk.description, items: pk.items.map(i => ({ bundle: i.bundle, pid: i.pid, texture: i.texture })), models: pk.models.map(m => ({ bundle: m.bundle, pid: m.pid, part: m.part })), materials: pk.materials.map(m => ({ bundle: m.bundle, material: m.material })), missing: pk.missing }); }
         case "tex/applypack": { post(); const body = JSON.parse((await bodyOf(req)).toString("utf8")); const pk = packs.get(body.id); if (!pk) throw new Error("Open the pack again.");
-          packs.delete(body.id); return json(needTex().apply(pk.items, pk.models)); }
+          packs.delete(body.id); return json(needTex().apply(pk.items, pk.models, pk.materials)); }
         case "tex/models": { await needTex().loadCatalog(); if (!tex.catalog) return json(null);
           const inst = new Map(tex.installedModels().map(i => [i.bundle + "|" + i.pid, i])), q = (url.searchParams.get("q") || "").toLowerCase(), only = url.searchParams.get("bundle"), out = [];
           for (const b of tex.catalog.bundles) if (!only || b.name === only) for (const m of b.mesh || []) {

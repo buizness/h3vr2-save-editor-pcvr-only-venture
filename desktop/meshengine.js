@@ -309,3 +309,30 @@ function applyModels(T, info, data, models) {
   return { nodes: info.nodes.map(n => nodes.find(x => x.name === n.name)), data: Buffer.concat(parts, off), report };
 }
 module.exports.exportOBJ = exportOBJ; module.exports.applyModels = applyModels; module.exports.serNode = serNode;
+
+/* ---------------- material colour/float patches ---------------- */
+// mats = [{material: name, colors: {_Prop: [r,g,b,a]}, floats: {_Prop: n}}]; returns {nodes, data, report}
+function applyMaterials(T, info, data, mats) {
+  const sn = serNode(info), ser = Buffer.from(data.subarray(sn.off, sn.off + sn.size)), sf = T.parseSerialized(ser);
+  const reps = new Map(), report = [];
+  for (const mt of mats) {
+    const obs = sf.objects.filter(o => o.type.classID === 21 && o.type.nodes);
+    let hit = 0;
+    for (const ob of obs) {
+      const v = T.readTree(ob.type.nodes, new T.R(ser, sf.le, ob.start)); if (v.m_Name !== mt.material) continue;
+      const sp = v.m_SavedProperties; let changed = 0;
+      for (const [k, c] of Object.entries(mt.colors || {})) { const e = sp.m_Colors.find(p => p.first === k); if (e) { e.second = { r: +c[0], g: +c[1], b: +c[2], a: +(c[3] ?? 1) }; changed++; } }
+      for (const [k, f] of Object.entries(mt.floats || {})) { const e = sp.m_Floats.find(p => p.first === k); if (e) { e.second = +f; changed++; } }
+      if (!changed) throw new Error(`material ${mt.material} has none of those settings`);
+      reps.set(String(ob.pathId), writeTree(ob.type.nodes, v, ser, sf.le)); hit++; report.push({ material: mt.material, changed });
+    }
+    if (!hit) throw new Error(`material ${mt.material} wasn't found`);
+  }
+  const nser = rewriteSerialized(ser, sf, reps), parts = [], nodes = []; let off = 0;
+  for (const n of [...info.nodes].sort((a, b) => a.off - b.off)) {
+    const body = n === sn ? nser : data.subarray(n.off, n.off + n.size);
+    nodes.push({ ...n, off, size: body.length }); parts.push(body); off += body.length;
+  }
+  return { nodes: info.nodes.map(n => nodes.find(x => x.name === n.name)), data: Buffer.concat(parts, off), report };
+}
+module.exports.applyMaterials = applyMaterials;

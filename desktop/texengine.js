@@ -200,9 +200,10 @@ class TexEngine {
     const g = this.game || this.findGame(); const reg = g ? this.loadReg() : { bundles: {} };
     const mods = Object.values(reg.bundles).reduce((n, b) => n + Object.keys(b.repl || {}).length, 0);
     const models = Object.values(reg.bundles).reduce((n, b) => n + Object.keys(b.models || {}).length, 0);
-    return { found: !!g, file: g?.file, version: g?.version, code: g?.code, size: g?.size, catalog: !!(this.catalog || (g && fs.existsSync(this.catPath()))), installedTextures: mods, installedModels: models, job: this.jobInfo() };
+    const mats = Object.values(reg.bundles).reduce((n, b) => n + Object.keys(b.mats || {}).length, 0);
+    return { found: !!g, file: g?.file, version: g?.version, code: g?.code, size: g?.size, catalog: !!(this.catalog || (g && fs.existsSync(this.catPath()))), installedTextures: mods, installedModels: models, installedMaterials: mats, job: this.jobInfo() };
   }
-  catPath() { return path.join(this.stateDir(), `catalog2-${this.game.size}.json`); }
+  catPath() { return path.join(this.stateDir(), `catalog3-${this.game.size}.json`); }
   jobInfo() { const j = this.job; return j ? { kind: j.kind, done: j.done, total: j.total, msg: j.msg, finished: j.finished, error: j.error, result: j.result } : null; }
   run(kind, total, fn) {
     if (this.job && !this.job.finished) throw new Error("Busy: " + this.job.msg);
@@ -235,9 +236,10 @@ class TexEngine {
             const info = await bundleInfo(read, await rd(o, 128));
             const sNode = info.nodes.find(x => !x.name.endsWith(".resS") && !x.name.endsWith(".resource")) || info.nodes[0];
             const ser = await readData(read, info, sNode.off, sNode.size);
-            const sf = parseSerialized(ser); let name = null; const tex = [], mesh = [];
+            const sf = parseSerialized(ser); let name = null, mats = 0; const tex = [], mesh = [];
             for (const ob of sf.objects) {
               const cid = ob.type.classID;
+              if (cid === 21) { mats++; continue; }
               if (cid !== 142 && cid !== 28 && cid !== 43) continue;
               if (!ob.type.nodes) continue;
               const v = readTree(ob.type.nodes, new R(ser, sf.le, ob.start));
@@ -250,7 +252,7 @@ class TexEngine {
                   inl: !sd.size && img.len ? { node: sNode.name, off: img.at, size: img.len } : null });
               }
             }
-            if (tex.length || mesh.length) bundles.push({ off: o, size: n, name, tex, mesh });
+            if (tex.length || mesh.length || mats) bundles.push({ off: o, size: n, name, tex, mesh, mats });
           } catch (e) { this.log("scan skip " + o + ": " + e.message); }
         }
         this.catalog = { size, code: this.game.code, version: this.game.version, bundles };
@@ -353,9 +355,9 @@ class TexEngine {
     throw new Error(`The texture encoder failed (${why}). Antivirus may be blocking it; try again, or allow the editor's folder in your antivirus.`);
   }
   // install replacements: items = [{bundle, pid, png(Buffer), pack}], models = [{bundle, pid, obj(text), pack}]
-  apply(items, models = []) {
-    if (!items.length && !models.length) throw new Error("Nothing to install.");
-    return this.run("apply", items.length + models.length + 1, async j => {
+  apply(items, models = [], mats = []) {
+    if (!items.length && !models.length && !mats.length) throw new Error("Nothing to install.");
+    return this.run("apply", items.length + models.length + mats.length + 1, async j => {
       await this.loadCatalog(); if (!this.catalog) throw new Error("Scan the game first.");
       const reg = this.loadReg(), dir = this.stateDir(), tmp = await fsp.mkdtemp(path.join(os.tmpdir(), "h3tex-"));
       fs.mkdirSync(path.join(dir, "replacements"), { recursive: true }); fs.mkdirSync(path.join(dir, "originals"), { recursive: true });
@@ -390,17 +392,25 @@ class TexEngine {
           } catch (err) { skipped.push(`${label}: ${err.message}`); }
           j.done++;
         }
+        for (const it of mats) {
+          try {
+            const b = this.catalog.bundles.find(x => x.name === it.bundle); if (!b) throw new Error("not in this version of the game");
+            add(b, { kind: "mat", pid: it.material, entry: { name: it.material, colors: it.colors || {}, floats: it.floats || {}, pack: it.pack || null } });
+          } catch (err) { skipped.push(`${it.material}: ${err.message}`); }
+          j.done++;
+        }
         if (!pending.size) throw new Error("Nothing could be installed. " + skipped.slice(0, 3).join("; "));
         let n = 0, written = 0;
         for (const [name, { b, list }] of pending) {
           j.msg = `Writing to the game file… ${++n}/${pending.size}`;
-          const e = reg.bundles[name] ||= { off: b.off, size: b.size, repl: {} }; e.models ||= {};
-          const prev = list.map(x => [x, x.kind === "tex" ? e.repl[x.pid] : e.models[x.pid]]);
-          for (const x of list) (x.kind === "tex" ? e.repl : e.models)[x.pid] = x.entry;
+          const e = reg.bundles[name] ||= { off: b.off, size: b.size, repl: {} }; e.models ||= {}; e.mats ||= {};
+          const tgtOf = x => x.kind === "tex" ? e.repl : x.kind === "mat" ? e.mats : e.models;
+          const prev = list.map(x => [x, tgtOf(x)[x.pid]]);
+          for (const x of list) tgtOf(x)[x.pid] = x.entry;
           try { await this.writeBundle(reg, name); }
           catch (err) {     // put this bundle's records back, keep going with the others
-            for (const [x, p] of prev) { const tgt = x.kind === "tex" ? e.repl : e.models; if (p) tgt[x.pid] = p; else delete tgt[x.pid]; if (x.kind === "model") fs.rmSync(path.join(dir, "models", x.key + ".new"), { force: true }); }
-            if (!Object.keys(e.repl).length && !Object.keys(e.models).length && !e.curSha) delete reg.bundles[name];
+            for (const [x, p] of prev) { const tgt = tgtOf(x); if (p) tgt[x.pid] = p; else delete tgt[x.pid]; if (x.kind === "model") fs.rmSync(path.join(dir, "models", x.key + ".new"), { force: true }); }
+            if (!Object.keys(e.repl).length && !Object.keys(e.models).length && !Object.keys(e.mats).length && !e.curSha) delete reg.bundles[name];
             this.saveReg(reg); for (const x of list) skipped.push(`${x.entry.name}: ${err.message}`); continue;
           }
           for (const x of list) if (x.kind === "model") { fs.renameSync(path.join(dir, "models", x.key + ".new"), path.join(dir, "models", x.key)); e.models[x.pid].file = x.key; }
@@ -424,8 +434,8 @@ class TexEngine {
       } else if (sha(cur) !== e.origSha && sha(cur) !== e.curSha) throw new Error(`${name} changed in the game file (game update?). Uninstall texture mods and scan again.`);
       const orig = e.origSha === sha(cur) ? cur : await fsp.readFile(path.join(dir, "originals", e.file));
       let out;
-      const hasModels = Object.keys(e.models || {}).length;
-      if (!Object.keys(e.repl).length && !hasModels) out = orig;
+      const hasModels = Object.keys(e.models || {}).length, hasMats = Object.keys(e.mats || {}).length;
+      if (!Object.keys(e.repl).length && !hasModels && !hasMats) out = orig;
       else {
         const read = async (p, l) => orig.subarray(p, p + l), info = await bundleInfo(read, orig.subarray(0, 128));
         const data = await readData(read, info, 0, info.usize);
@@ -439,6 +449,10 @@ class TexEngine {
           const models = []; for (const [pid, m] of Object.entries(e.models)) models.push({ pid, obj: await fsp.readFile(path.join(dir, "models", m.file), "utf8") });
           const r = MESH.applyModels(module.exports._internal, info, data, models); binfo = { ...info, nodes: r.nodes }; bdata = r.data;
         }
+        if (hasMats) {
+          const r = MESH.applyMaterials(module.exports._internal, binfo, bdata, Object.entries(e.mats).map(([material, m]) => ({ material, colors: m.colors, floats: m.floats })));
+          binfo = { ...binfo, nodes: r.nodes }; bdata = r.data;
+        }
         const nb = buildBundle(binfo, bdata);
         if (nb.length > b.size) throw new Error(`The changes to ${name} don't fit in the game file (${nb.length} > ${b.size} bytes). Use a less detailed picture or model.`);
         nb.writeBigInt64BE(BigInt(b.size), readHeader(nb).end - 20);   // header size field = original length (padding follows the data)
@@ -449,7 +463,7 @@ class TexEngine {
       const back = Buffer.alloc(b.size); await fh.read(back, 0, b.size, b.off);
       if (!back.equals(out)) throw new Error("Writing to the game file didn't verify. Use Uninstall all to put the originals back.");
       e.curSha = sha(out);
-      if (!Object.keys(e.repl).length && !Object.keys(e.models || {}).length) { fs.rmSync(path.join(dir, "originals", e.file), { force: true }); delete reg.bundles[name]; }
+      if (!Object.keys(e.repl).length && !Object.keys(e.models || {}).length && !Object.keys(e.mats || {}).length) { fs.rmSync(path.join(dir, "originals", e.file), { force: true }); delete reg.bundles[name]; }
     } finally { await fh.close(); }
   }
   uninstall(which) { // which: [{bundle, pid}] or "all"
@@ -460,6 +474,7 @@ class TexEngine {
           for (const f of [e.repl[pid].bin, e.repl[pid].png]) fs.rmSync(path.join(dir, "replacements", f), { force: true });
           delete e.repl[pid]; touched.add(name);
         }
+        for (const mn of Object.keys(e.mats || {})) if (which === "all" || which.some(w => w.bundle === name && w.kind === "material" && w.material === mn)) { delete e.mats[mn]; touched.add(name); }
         for (const pid of Object.keys(e.models || {})) if (which === "all" || which.some(w => w.bundle === name && String(w.pid) === pid && w.kind === "model")) {
           fs.rmSync(path.join(dir, "models", e.models[pid].file), { force: true }); delete e.models[pid]; touched.add(name);
         }
@@ -470,6 +485,7 @@ class TexEngine {
     });
   }
   installed() { const reg = this.loadReg(), out = []; for (const [bundle, e] of Object.entries(reg.bundles)) for (const [pid, r] of Object.entries(e.repl)) out.push({ bundle, pid, name: r.name, pack: r.pack }); return out; }
+  installedMaterials() { const reg = this.loadReg(), out = []; for (const [bundle, e] of Object.entries(reg.bundles)) for (const [material, m] of Object.entries(e.mats || {})) out.push({ bundle, material, pack: m.pack, kind: "material" }); return out; }
   installedModels() { const reg = this.loadReg(), out = []; for (const [bundle, e] of Object.entries(reg.bundles)) for (const [pid, m] of Object.entries(e.models || {})) out.push({ bundle, pid, name: m.name, pack: m.pack, vertices: m.vertices, kind: "model" }); return out; }
   findMesh(bundleName, pid) {
     const b = this.catalog?.bundles.find(x => x.name === bundleName); if (!b) throw new Error("Unknown bundle " + bundleName);
@@ -495,8 +511,10 @@ class TexEngine {
       const r = reg.bundles[it.bundle].models[it.pid];
       models.push({ bundle: it.bundle, part: it.name, pid: it.pid, obj: await fsp.readFile(path.join(dir, "models", r.file), "utf8") });
     }
-    if (!textures.length && !models.length) throw new Error("No installed textures or models to put in a pack.");
-    return zlib.gzipSync(Buffer.from(JSON.stringify({ format: "h3vr2-mod", version: models.length ? 2 : 1, game: "footlong.base", name: meta.name || "My mod pack", author: meta.author || "", description: meta.description || "", textures, models })));
+    const materials = this.installedMaterials().filter(it => !sel || sel.some(x => x.bundle === it.bundle && x.kind === "material" && x.material === it.material))
+      .map(it => { const m = reg.bundles[it.bundle].mats[it.material]; return { bundle: it.bundle, material: it.material, colors: m.colors, floats: m.floats }; });
+    if (!textures.length && !models.length && !materials.length) throw new Error("No installed mods to put in a pack.");
+    return zlib.gzipSync(Buffer.from(JSON.stringify({ format: "h3vr2-mod", version: materials.length ? 3 : models.length ? 2 : 1, game: "footlong.base", name: meta.name || "My mod pack", author: meta.author || "", description: meta.description || "", textures, models, materials })));
   }
   readPack(buf) {
     let j; try { j = JSON.parse(zlib.gunzipSync(buf).toString("utf8")); } catch (e) { throw new Error("That isn't an .h3 mod file."); }
@@ -514,7 +532,14 @@ class TexEngine {
       if (!mm || typeof m.obj !== "string") { missing.push(m.part); continue; }
       models.push({ bundle: b.name, pid: mm.pid, part: mm.name, obj: m.obj, pack: j.name });
     }
-    return { name: j.name, author: j.author, description: j.description, items, models, missing };
+    const materials = [];
+    for (const m of j.materials || []) {
+      const b = this.catalog?.bundles.find(x => x.name === m.bundle);
+      const okVals = o => o && typeof o === "object" && Object.entries(o).every(([k, v]) => /^_\w+$/.test(k) && (Array.isArray(v) ? v.length >= 3 && v.length <= 4 && v.every(Number.isFinite) : Number.isFinite(v)));
+      if (!b || typeof m.material !== "string" || !okVals(m.colors || {}) || !okVals(m.floats || {})) { missing.push(m.material || "material"); continue; }
+      materials.push({ bundle: b.name, material: m.material, colors: m.colors || {}, floats: m.floats || {}, pack: j.name });
+    }
+    return { name: j.name, author: j.author, description: j.description, items, models, materials, missing };
   }
 }
 function flipRows(buf, w, h) { const row = w * 4, out = Buffer.allocUnsafe(buf.length); for (let y = 0; y < h; y++) buf.copy(out, (h - 1 - y) * row, y * row, y * row + row); return out; }

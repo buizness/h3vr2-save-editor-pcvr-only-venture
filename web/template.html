@@ -1254,13 +1254,13 @@ async function tabTextures(v){
   let st; try{ st=TX.st=await txApi("status"); }catch(e){ return v.append(el("div",{class:"warn"},e.message)); }
   if(!st.found){ top.append(el("div",{class:"warn"},"H3VR2 wasn't found in Venture on this PC (AppData\\Local\\Venture\\games\\com.rustltd.h3vr2).")); return; }
   const gb=(st.size/1073741824).toFixed(2);
-  top.append(el("div",{class:"txinfo"},el("b",{},"H3VR2 "+(st.version||st.code)),` · game content ${gb} GB · `,el("span",{class:st.installedTextures?"ok":""},`${st.installedTextures} texture${st.installedTextures===1?"":"s"} replaced`),(st.installedModels?` · ${st.installedModels} model${st.installedModels===1?"":"s"} replaced`:"")),
+  top.append(el("div",{class:"txinfo"},el("b",{},"H3VR2 "+(st.version||st.code)),` · game content ${gb} GB · `,el("span",{class:st.installedTextures?"ok":""},`${st.installedTextures} texture${st.installedTextures===1?"":"s"} replaced`),(st.installedModels?` · ${st.installedModels} model${st.installedModels===1?"":"s"} replaced`:""),(st.installedMaterials?` · ${st.installedMaterials} material${st.installedMaterials===1?"":"s"} changed`:"")),
     el("div",{class:"bar",style:"margin:8px 0 0"},
       el("button",{class:st.catalog?"":"primary",onclick:()=>{ txApi("scan",{body:""}).then(()=>{ status("Reading the game's textures…"); txWatch(r=>{ status(`Found ${fmt(r.textures)} textures in ${fmt(r.bundles)} game files.`,"ok"); TX.bundles=null; renderView(); }); }).catch(fail); }},st.catalog?"Rescan game":"Scan game textures"),
       el("button",{class:st.catalog?"primary":"",disabled:!st.catalog,onclick:()=>txPickPngs()},"Import PNGs…"),
       el("button",{disabled:!st.catalog,onclick:()=>txImport()},"Import .h3 pack…"),
-      el("button",{disabled:!st.installedTextures&&!st.installedModels,onclick:()=>txExport()},"Export my mods as .h3…"),
-      el("button",{disabled:!st.installedTextures&&!st.installedModels,onclick:()=>{ if(!confirm("Put every original texture and model back into the game?")) return; txApi("uninstall",{body:JSON.stringify({all:true}),json:true}).then(()=>txWatch(r=>{ status(`Restored the originals (${r.restored} game file${r.restored===1?"":"s"}).`,"ok"); TX.list=null; TX.bundles=null; MD.parts=null; renderView(); })).catch(fail); }},"Uninstall all")),
+      el("button",{disabled:!st.installedTextures&&!st.installedModels&&!st.installedMaterials,onclick:()=>txExport()},"Export my mods as .h3…"),
+      el("button",{disabled:!st.installedTextures&&!st.installedModels&&!st.installedMaterials,onclick:()=>{ if(!confirm("Put every original texture, model and material back into the game?")) return; txApi("uninstall",{body:JSON.stringify({all:true}),json:true}).then(()=>txWatch(r=>{ status(`Restored the originals (${r.restored} game file${r.restored===1?"":"s"}).`,"ok"); TX.list=null; TX.bundles=null; MD.parts=null; renderView(); })).catch(fail); }},"Uninstall all")),
     el("div",{class:"note"},"Close H3VR2 and Venture before installing. Changes go straight into the game's files; the originals are backed up and Uninstall puts them back. A game update replaces the content file, so reinstall your packs after updating."));
   if(st.job && !st.job.finished) txWatch(()=>renderView());
   if(st.catalog){ v.ondragover=e=>{ if([...e.dataTransfer.items].some(i=>i.kind==="file")){ e.preventDefault(); v.classList.add("txdrop"); } };
@@ -1359,9 +1359,9 @@ function txImport(){
   const inp=el("input",{type:"file",accept:".h3",hidden:true}); document.body.append(inp);
   inp.onchange=async()=>{ const f=inp.files[0]; inp.remove(); if(!f) return;
     try{ const pk=await txApi("readpack",{body:await f.arrayBuffer()});
-      const nm=(pk.models||[]).length, what=[pk.items.length?`${pk.items.length} texture${pk.items.length===1?"":"s"}`:"",nm?`${nm} model part${nm===1?"":"s"}`:""].filter(Boolean).join(" and ");
+      const nm=(pk.models||[]).length, nmat=(pk.materials||[]).length, what=[pk.items.length?`${pk.items.length} texture${pk.items.length===1?"":"s"}`:"",nm?`${nm} model part${nm===1?"":"s"}`:"",nmat?`${nmat} material${nmat===1?"":"s"}`:""].filter(Boolean).join(", ");
       const msg=`Install the mod pack "${pk.name}"${pk.author?" by "+pk.author:""}?\n\n${pk.description?pk.description+"\n\n":""}It replaces ${what}${pk.missing.length?`; ${pk.missing.length} more aren't in this version of the game and will be skipped`:""}.\nClose H3VR2 first. The originals are backed up.`;
-      if(!pk.items.length&&!nm) return status("Nothing in that pack matches this version of the game.","warn");
+      if(!pk.items.length&&!nm&&!nmat) return status("Nothing in that pack matches this version of the game.","warn");
       if(!confirm(msg)) return;
       await txApi("applypack",{body:JSON.stringify({id:pk.id}),json:true}); status(`Installing "${pk.name}"…`);
       txWatch(r=>{ status(`Installed "${pk.name}": ${r.installed} change${r.installed===1?"":"s"}.`,"ok"); hotdogBurst(); TX.list=null; TX.bundles=null; MD.parts=null; renderView(); });
@@ -1434,7 +1434,7 @@ async function tabModels(v){
       el("button",{class:st.catalog?"":"primary",onclick:()=>{ txApi("scan",{body:""}).then(()=>{ status("Reading the game's models and textures…"); txWatch(r=>{ status(`Found ${fmt(r.models||0)} model parts and ${fmt(r.textures)} textures.`,"ok"); TX.bundles=null; MD.bundles=null; MD.parts=null; renderView(); }); }).catch(fail); }},st.catalog?"Rescan game":"Scan game"),
       el("button",{class:st.catalog?"primary":"",disabled:!st.catalog,onclick:()=>mdPickObjs()},"Import OBJs…"),
       el("button",{disabled:!st.catalog,onclick:()=>txImport()},"Import .h3 pack…"),
-      el("button",{disabled:!st.installedTextures&&!st.installedModels,onclick:()=>txExport()},"Export my mods as .h3…"),
+      el("button",{disabled:!st.installedTextures&&!st.installedModels&&!st.installedMaterials,onclick:()=>txExport()},"Export my mods as .h3…"),
       el("button",{disabled:!st.installedModels,onclick:async()=>{ if(!confirm("Put every original model part back into the game?")) return;
         try{ const list=await txApi("installedmodels"); await txApi("uninstall",{body:JSON.stringify({items:list.map(i=>({bundle:i.bundle,pid:i.pid,kind:"model"}))}),json:true});
           txWatch(r=>{ status(`Restored the original models (${r.restored} game file${r.restored===1?"":"s"}).`,"ok"); MD.parts=null; MD.bundles=null; renderView(); }); }catch(e){ fail(e); } }},"Uninstall all models")),
