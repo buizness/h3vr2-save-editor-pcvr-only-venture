@@ -48,7 +48,7 @@ function start({ page, localAppData, documents, tex = null }) {
         return send(200, page.replace("/*H3EXE*/null", boot), "text/html; charset=utf-8");
       }
       if (!url.pathname.startsWith("/api/")) return send(404, "not found");
-      const imgGet = req.method === "GET" && /^\/api\/tex\/(preview|png)$/.test(url.pathname);   // <img> can't send headers
+      const imgGet = req.method === "GET" && /^\/api\/tex\/(preview|png|icon)$/.test(url.pathname);   // <img> can't send headers
       if (req.headers["x-token"] !== token && !(imgGet && url.searchParams.get("t") === token)) return send(403, "forbidden");
       const ep = url.pathname.slice(5), arg = url.searchParams.get("path") || "";
       const post = () => { if (req.method !== "POST") throw Object.assign(new Error("POST only"), { code: 400 }); };
@@ -119,6 +119,8 @@ function start({ page, localAppData, documents, tex = null }) {
         case "tex/modelobj": { const q = url.searchParams; const txt = await needTex().exportModel(q.get("bundle"), q.get("pid")); return send(200, txt, "text/plain; charset=utf-8"); }
         case "tex/modelapply": { post(); const body = JSON.parse((await bodyOf(req)).toString("utf8"));
           return json(needTex().applyModels(body.items.map(i => ({ bundle: i.bundle, pid: String(i.pid), obj: String(i.obj), pack: i.pack || null })))); }
+        case "tex/icon": { const png = await needTex().itemIcon(url.searchParams.get("id") || "", Math.min(1024, Number(url.searchParams.get("w")) || 512));
+          return png ? send(200, png, "image/png", { "Cache-Control": "max-age=86400" }) : send(404, "no picture"); }
         case "tex/installedmodels": return json(needTex().installedModels());
         case "remove": {
           post(); const p = inside(arg); const st = await fsp.stat(p);

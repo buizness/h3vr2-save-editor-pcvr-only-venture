@@ -278,6 +278,26 @@ class TexEngine {
     return readData(read, info, node.off + loc.off, loc.size);
   }
   async decoderLib() { if (!this.decoder) { this.decoder = require("texture2ddecoder-wasm"); await this.decoder.initialize(); } return this.decoder; }
+  // The item's own spawner picture from the game files (null if it has none). Cached as PNG on disk.
+  async itemIcon(itemId, maxW = 512) {
+    await this.loadCatalog(); if (!this.catalog) return null;
+    const seg = String(itemId).replace(/\/+$/, "").split("/").pop(); if (!seg) return null;
+    const norm = s => String(s).toLowerCase().replace(/[\s_-]+/g, "");
+    if (!this.iconIndex || this.iconIndexFor !== this.catalog) {        // texture name -> candidates (any bundle)
+      this.iconIndexFor = this.catalog;
+      this.iconIndex = new Map();
+      for (const b of this.catalog.bundles) for (const t of b.tex) { const k = norm(t.name); if (!this.iconIndex.has(k)) this.iconIndex.set(k, []); this.iconIndex.get(k).push({ b, t }); }
+    }
+    const c = this.iconIndex.get(norm(seg)); if (!c) return null;
+    const own = x => norm(x.b.name) === norm("footlong.base_" + seg);
+    const score = x => (own(x) ? 4 : 0) + (x.t.fmt === 4 ? 2 : 0) + (x.t.w >= x.t.h * 2 ? 1 : 0);   // the cut-out spawner picture is wide RGBA
+    const best = [...c].filter(x => x.t.sd || x.t.inl).sort((a, z) => score(z) - score(a))[0]; if (!best) return null;
+    const dir = path.join(this.stateDir(), "icons"), file = path.join(dir, `${best.b.name}__${best.t.pid}_${maxW}.png`.replace(/[^\w.-]/g, "_"));
+    try { return await fsp.readFile(file); } catch {}
+    const png = await this.preview(best.b.name, best.t.pid, maxW, false);
+    fs.mkdirSync(dir, { recursive: true }); await fsp.writeFile(file, png).catch(() => {});
+    return png;
+  }
   // PNG of a texture (largest mip no wider than maxW); `modified` shows the installed replacement
   async preview(bundleName, pid, maxW = 256, modified = false) {
     await this.loadCatalog(); const { b, t } = this.find(bundleName, pid);

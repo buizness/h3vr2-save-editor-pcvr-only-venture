@@ -1233,6 +1233,7 @@ function txWatch(onDone){
     const b=document.getElementById("txprog"); if(!j||!b){ return; }
     b.querySelector("span").textContent=j.msg; b.querySelector("i").style.width=(j.total?Math.round(100*j.done/j.total):5)+"%";
     if(j.finished){ clearInterval(TX.poll); TX.poll=null; b.hidden=true;
+      gameIconMiss.clear();
       if(j.error){ fail(new Error(j.error)); } else { onDone?.(j.result); if(j.result?.skipped?.length) txSkipped(j.result); } }
   },500);
 }
@@ -1633,9 +1634,15 @@ async function wikiPicByName(it, size){ // fallback: first picture on the wiki p
   const lk=lastSeg(it.id).toLowerCase(); pages.sort((a,b)=>(b.title.toLowerCase().includes(lk))-(a.title.toLowerCase().includes(lk)));
   return pages[0]?.imageinfo[0]?.thumburl || pages[0]?.imageinfo[0]?.url || null;
 }
+const gameIconMiss=new Set();
 function wikiPic(it, size){
   const box=el("div",{class:"wpic"}); box.style.setProperty("--acc",accentFor(it));
-  const draw=()=>{ box.innerHTML=""; box.append(useSvg(iconFor(it))); };
+  const sil=()=>{ box.innerHTML=""; box.append(useSvg(iconFor(it))); };
+  // no wiki picture: in the desktop app, use the item's own picture from the game files
+  const draw=()=>{ const X=window.H3EXE; if(!X||!X.tex||gameIconMiss.has(it.id)) return sil();
+    const img=el("img",{alt:it.name,loading:"lazy",class:"gameicon"}); img.src=`/api/tex/icon?id=${encodeURIComponent(it.id)}&w=${size>256?1024:512}&t=${encodeURIComponent(X.token)}`;
+    img.onerror=()=>{ gameIconMiss.add(it.id); sil(); };
+    box.innerHTML=""; box.append(img, el("span",{class:"src"},"game")); };
   const show=(src,tag)=>{ const img=el("img",{alt:it.name,loading:"lazy",referrerpolicy:"no-referrer"}); img.src=src;
     img.onerror=()=>{ if(tag==="id"){ wikiCache[it.id]=0; tryName(); } else { wikiCache[it.id]=null; saveWikiCache(); draw(); } };
     img.onload=()=>{ if(tag==="id"&&wikiCache[it.id]!=="id"){ wikiCache[it.id]="id"; saveWikiCache(); } };
